@@ -17,6 +17,8 @@ export const MAX_RESPONSE_WORDS = 5000;
 
 export function validateSectionDecision(section: PromptAnalysisSection, decision: SectionDecision): void {
   if (section.key !== decision.sectionKey) throw new ValidationError("sectionKey", "La decisión no pertenece a la sección indicada.");
+  if (!["pending", "confirmed", "answered", "omitted"].includes(decision.state)) throw new ValidationError("state", "Seleccione una decisión válida.");
+  if (!Array.isArray(decision.selectedOptions) || (decision.customText !== null && typeof decision.customText !== "string") || (decision.editedText !== null && typeof decision.editedText !== "string")) throw new ValidationError("decision", "Revise los datos de la decisión.");
   for (const value of [decision.customText, decision.editedText]) {
     const excess = value === null ? 0 : [...value].length - MAX_SECTION_TEXT_LENGTH;
     if (excess > 0) throw new ValidationError("text", `Reduzca el texto en ${excess} caracteres.`);
@@ -27,6 +29,7 @@ export function validateSectionDecision(section: PromptAnalysisSection, decision
 }
 
 export function validateResponseLengthSetting(setting: ResponseLengthSetting): void {
+  if (typeof setting.excludeStructured !== "boolean") throw new ValidationError("excludeStructured", "Seleccione una opción válida para el conteo.");
   if (setting.maxWords !== null && (!Number.isInteger(setting.maxWords) || setting.maxWords < MIN_RESPONSE_WORDS || setting.maxWords > MAX_RESPONSE_WORDS)) throw new ValidationError("maxWords", "Indique un número entero entre 50 y 5000 palabras.");
 }
 
