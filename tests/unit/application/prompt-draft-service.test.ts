@@ -31,6 +31,24 @@ describe("draft service", () => {
     expect((await service.getWorkspace(project.id))?.stale).toBe(true);
     await expect(service.generateDraft(project.id, 2)).rejects.toThrow();
   });
+  it("NEXO-PROMPT-312: rejects generation when every section is omitted", async () => {
+    const { service, project, analysis, projects } = await setup();
+    for (const section of analysis.sections) await service.saveDecision(project.id, analysis.id, { sectionKey: section.key, state: "omitted", selectedOptions: [], customText: null, editedText: null });
+    await expect(service.generateDraft(project.id, 1)).rejects.toThrow(/Incluya al menos una sección/);
+    expect(await projects.listVersions(project.id)).toHaveLength(1);
+  });
+  it("NEXO-PROMPT-321: rejects invalid settings through the service and preserves decisions", async () => {
+    const { service, project, analysis } = await setup();
+    await service.saveDecision(project.id, analysis.id, { sectionKey: "task", state: "confirmed", selectedOptions: [], customText: null, editedText: null });
+    await expect(service.saveSettings(project.id, analysis.id, { maxWords: 5001, excludeStructured: true })).rejects.toThrow(/entero entre 50 y 5000/);
+    expect((await service.getWorkspace(project.id))?.decisions.find((decision) => decision.sectionKey === "task")?.state).toBe("confirmed");
+  });
+  it("NEXO-PROMPT-316: constructs the service from in-memory ports without environment or analyzer", () => {
+    const projects = new InMemoryPromptProjectRepository();
+    const analyses = new InMemoryPromptAnalysisRepository();
+    const drafts = new InMemoryPromptDraftRepository();
+    expect(() => new PromptDraftService(projects, analyses, drafts)).not.toThrow();
+  });
   it("NEXO-PROMPT-308: refuses to save if the preview is no longer current", async () => {
     const { service, project, analysis, projects } = await setup();
     for (const section of analysis.sections) await service.saveDecision(project.id, analysis.id, { sectionKey: section.key, state: section.key === "task" ? "confirmed" : "omitted", selectedOptions: [], customText: null, editedText: null });
