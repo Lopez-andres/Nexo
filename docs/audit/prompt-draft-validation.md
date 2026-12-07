@@ -1,6 +1,6 @@
 # Validación de SPEC-PROMPT-003
 
-**Fecha:** 2026-12-07. **Estado:** revisión manual parcial; aceptación pendiente.
+**Fecha:** 2026-12-07. **Estado:** aceptación técnica de Claude concedida (2026-12-07); aceptación de producto de Andrés concedida (2026-12-07); pendiente la repetición con análisis real.
 
 Se creó un proyecto con análisis simulado en la base local mediante un script temporal que se eliminó. Chrome confirmó las siete secciones y estados, persistencia y recuperación de decisiones, extensión de 1.000 palabras con exclusión activa, vista previa exacta, creación de v2 guiada con v1 intacta y aviso de análisis obsoleto al recargar. No se probó con análisis real ni se completaron los escenarios de límite de texto, exclusión desactivada o doble clic.
 
@@ -21,7 +21,7 @@ Se creó un proyecto con análisis simulado en la base local mediante un script 
 | NEXO-PROMPT-313 | Comprobado | Tras generar y recargar, Chrome indicó análisis de v1 desactualizado frente a v2 y bloqueó generar. |
 | NEXO-PROMPT-314 | Comprobado | Con PostgreSQL detenido, Chrome conservó el texto al fallar una decisión; al fallar la creación conservó la vista previa y mostró un error recuperable. El historial siguió en v1 y el reintento tras restablecer la base creó v2. |
 | NEXO-PROMPT-315 | Comprobado | Doble clic en Chrome creó solo v2; contrato concurrente pasa en memoria y PostgreSQL. |
-| NEXO-PROMPT-316 | Por verificar | Archivos del flujo no importan directamente adaptadores ni usan console; la raíz de composición compartida importa el adaptador existente de análisis. Falta demostrar toda la ruta de ejecución. |
+| NEXO-PROMPT-316 | Comprobado | `PromptDraftService` se construye solo con repositorios, sin analizador ni variables de entorno, así que no puede llamar a un proveedor (prueba en `prompt-draft-service.test.ts`). `prompt-draft-privacy.test.ts` confirma que los archivos del flujo no importan adaptadores de IA ni usan `console`. La raíz de composición importa el adaptador de análisis por diseño (SPEC-AI-001). Revisión de Claude. |
 | NEXO-PROMPT-317 | Comprobado | Chrome conservó 4.001 caracteres y notificó exceso de uno. |
 | NEXO-PROMPT-318 | Comprobado | Chrome mostró el aviso para un borrador de más de 12.000 caracteres y permitió continuar hasta guardar v2. |
 | NEXO-PROMPT-319 | Comprobado | `prompt-draft.test.ts`: frase fija para 1.000 palabras. |
@@ -32,7 +32,7 @@ Se creó un proyecto con análisis simulado en la base local mediante un script 
 ## Verificaciones
 
 - `npm run typecheck`: aprobado.
-- `npm test`: 17 archivos y 229 pruebas aprobados.
+- `npm test`: 17 archivos y 233 pruebas aprobados (revalidado por Claude).
 - `npm run test:integration`: 6 archivos y 36 pruebas aprobados; prepara una base de pruebas vacía y aplica todas las migraciones.
 - `npm run db:deploy`: migraciones de T2 y T3 aplicadas en la base local existente.
 - `npm run build`: aprobado.
@@ -41,7 +41,5 @@ Se creó un proyecto con análisis simulado en la base local mediante un script 
 ## Pendientes
 
 - Repetir la revisión con análisis real cuando esté disponible.
-- Ampliar la cobertura automatizada de los criterios que hoy dependen de revisión visual.
-- El servidor rechaza la confirmación si el contenido reconstruido ya no coincide con la vista previa; falta comprobar ese caso en el navegador.
-- Revisar la dependencia indirecta del adaptador de IA a través de la raíz de composición compartida; no se ha demostrado que el flujo completo evite importarla.
-- Claude revisa la aceptación técnica; Andrés acepta producto. No se modifica el estado de la especificación.
+- El rechazo de la confirmación cuando el Markdown ya no coincide con la vista previa tiene prueba de servicio; falta comprobarlo en el navegador (no bloqueante).
+- Aceptación técnica (Claude) y de producto (Andrés) concedidas; la especificación pasa a `implementada`.

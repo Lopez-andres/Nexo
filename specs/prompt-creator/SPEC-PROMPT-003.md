@@ -1,10 +1,11 @@
 # SPEC-PROMPT-003: Respuestas por sección y borrador estructurado
 
-**Estado:** aprobada para construcción (Andrés, 2026-12-06)
+**Estado:** implementada y verificada (aceptación técnica de Claude y de producto de Andrés, 2026-12-07; revisión con análisis real pendiente de SPEC-AI-001)
 **Prioridad:** alta
 **Versión:** 0.1
 **Última actualización:** 2026-12-06
 **Plan técnico y tareas:** [PROMPT-003-brief.md](../../docs/tasks/PROMPT-003-brief.md)
+**Evidencia:** [prompt-draft-validation.md](../../docs/audit/prompt-draft-validation.md)
 
 ## Relación con otras especificaciones
 
