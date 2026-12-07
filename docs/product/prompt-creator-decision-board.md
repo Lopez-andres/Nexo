@@ -77,6 +77,10 @@ Estas decisiones afectan `SPEC-PROMPT-001`. No deben interpretarse como aprobada
 
 **Decisión de Andrés:** C. Nexo debe contemplar cuentas y base de datos desde la fundación del producto, con entrega gradual para no dispersar la primera construcción.
 
+## D-PR-007 · Secciones del prompt
+
+**Decisión de Andrés (2026-12-06):** las siete secciones (`role`, `task`, `audience`, `context`, `tone`, `format`, `examples`) son el contrato definitivo del creador de prompts. Sustituye la nota de que podían cambiar en el producto independiente.
+
 ## Decisiones confirmadas
 
 - D-PR-001: opción B.
@@ -85,6 +89,7 @@ Estas decisiones afectan `SPEC-PROMPT-001`. No deben interpretarse como aprobada
 - D-PR-004: opción B.
 - D-PR-005: opción B.
 - D-PR-006: opción C.
+- D-PR-007: siete secciones definitivas.
 - Dirección general: producto robusto, compartible, persistente y extensible; no MVP desechable.
 
 ## Decisiones que todavía debe confirmar Andrés
