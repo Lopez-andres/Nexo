@@ -69,9 +69,33 @@ model PromptAnalysis {
   language        String
   sections        Json
   createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  decisions       PromptSectionDecision[]
+  draftSettings   PromptDraftSettings?
 
   @@index([projectId, createdAt(sort: Desc)])
   @@map("prompt_analyses")
+}
+
+model PromptSectionDecision {
+  analysisId String @map("analysis_id") @db.Uuid
+  analysis PromptAnalysis @relation(fields: [analysisId], references: [id], onDelete: Restrict)
+  sectionKey String @map("section_key")
+  state String
+  selectedOptions Json @map("selected_options")
+  customText String? @map("custom_text")
+  editedText String? @map("edited_text")
+
+  @@id([analysisId, sectionKey])
+  @@map("prompt_section_decisions")
+}
+
+model PromptDraftSettings {
+  analysisId String @id @map("analysis_id") @db.Uuid
+  analysis PromptAnalysis @relation(fields: [analysisId], references: [id], onDelete: Restrict)
+  maxWords Int? @map("max_words")
+  excludeStructured Boolean @default(true) @map("exclude_structured")
+
+  @@map("prompt_draft_settings")
 }
 
 enum PromptVersionSource {
