@@ -9,4 +9,8 @@ it("NEXO-PROMPT-316: draft flow does not directly import AI adapters or log user
     const source = readFileSync(path.join(PROJECT_ROOT, file), "utf8");
     expect(source, file).not.toMatch(/@anthropic-ai|infrastructure\/ai|console\s*\./);
   }
+  const panel = readFileSync(path.join(PROJECT_ROOT, "src/app/prompts/[projectId]/draft-panel.tsx"), "utf8");
+  expect(panel).toContain('complete: "Completa"');
+  expect(panel).toContain('pending: "Pendiente"');
+  expect(panel).toContain('answered: "Respondida"');
 });

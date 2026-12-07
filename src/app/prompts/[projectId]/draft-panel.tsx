@@ -8,6 +8,8 @@ import styles from "../prompts.module.css";
 
 export interface DraftPanelView { analysisId: string; sections: readonly PromptAnalysisSection[]; decisions: SectionDecision[]; settings: ResponseLengthSetting; stale: boolean; activeVersionNumber: number }
 const labels = ["Rol", "Tarea", "Audiencia", "Contexto", "Tono", "Formato", "Ejemplos"];
+const sectionStatusLabels = { complete: "Completa", missing: "Falta", unclear: "Necesita aclaración" } as const;
+const decisionStateLabels = { pending: "Pendiente", confirmed: "Confirmada", answered: "Respondida", omitted: "Omitida" } as const;
 export function DraftPanel({ projectId, workspace }: { projectId: string; workspace: DraftPanelView | null }) {
   if (!workspace) return <section className={styles.card}><h2>Borrador guiado</h2><p>Primero analice el prompt para tomar decisiones.</p></section>;
   return <DraftEditor key={workspace.analysisId} projectId={projectId} workspace={workspace} />;
@@ -50,7 +52,7 @@ function DraftEditor({ projectId, workspace }: { projectId: string; workspace: D
     {workspace.stale && <p role="alert">El análisis está desactualizado. Analice la versión activa para generar.</p>}
     <p>{decided} de 7 decididas</p>
     {workspace.sections.map((section, i) => { const d = decisions[i]!; return <fieldset key={section.key} disabled={pending}>
-      <legend>{labels[i]} · {section.status} · {saved[i]?.state}</legend>
+      <legend>{labels[i]} · {sectionStatusLabels[section.status]} · {decisionStateLabels[saved[i]!.state]}</legend>
       {section.text && <p>{section.text}</p>}{section.question && <p>{section.question}</p>}
       {section.options.map((option) => <label key={option}><input type="checkbox" checked={d.selectedOptions.includes(option)} onChange={(e) => edit(i, { selectedOptions: e.target.checked ? [...d.selectedOptions, option] : d.selectedOptions.filter((o) => o !== option) })} /> {option}</label>)}
       <label>{section.status === "complete" ? "Editar texto" : "Respuesta propia"}<textarea value={section.status === "complete" ? d.editedText ?? "" : d.customText ?? ""} onChange={(e) => edit(i, section.status === "complete" ? { editedText: e.target.value } : { customText: e.target.value })} /></label>
