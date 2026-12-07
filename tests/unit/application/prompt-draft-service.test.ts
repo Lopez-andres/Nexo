@@ -1,0 +1,42 @@
+import { describe, expect, it, vi } from "vitest";
+import { PromptDraftService } from "@/application/prompt-draft-service";
+import { InMemoryPromptProjectRepository } from "@/infrastructure/persistence/in-memory-prompt-project-repository";
+import { InMemoryPromptAnalysisRepository } from "@/infrastructure/persistence/in-memory-prompt-analysis-repository";
+import { InMemoryPromptDraftRepository } from "@/infrastructure/persistence/in-memory-prompt-draft-repository";
+import { parsePromptAnalysisResult } from "@/domain/prompt-analysis";
+import { validAnalysisPayload } from "../../support/analysis-fixtures";
+
+async function setup() {
+  const projects = new InMemoryPromptProjectRepository();
+  const analyses = new InMemoryPromptAnalysisRepository();
+  const drafts = new InMemoryPromptDraftRepository();
+  const { project, initialVersion } = await projects.createProjectWithInitialVersion({ ownerId: "owner", name: "P", baseText: "base" });
+  const analysis = await analyses.save({ projectId: project.id, sourceVersionId: initialVersion.id, providerType: "anthropic", model: "fixture", ...parsePromptAnalysisResult(validAnalysisPayload()) });
+  return { projects, drafts, analysis, project, service: new PromptDraftService(projects, analyses, drafts) };
+}
+
+describe("draft service", () => {
+  it("NEXO-PROMPT-301, 305, 308, 315: saves, previews and creates one version", async () => {
+    const { service, project, analysis, projects } = await setup();
+    for (const section of analysis.sections) await service.saveDecision(project.id, analysis.id, { sectionKey: section.key, state: section.key === "task" ? "confirmed" : "omitted", selectedOptions: [], customText: null, editedText: null });
+    const preview = await service.preview(project.id, analysis.id);
+    const results = await Promise.allSettled([service.generateDraft(project.id, 1), service.generateDraft(project.id, 1)]);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect((await projects.listVersions(project.id))[1]).toMatchObject({ content: preview.markdown, source: "guided" });
+    expect((await projects.listVersions(project.id))[0]?.content).toBe("base");
+  });
+  it("NEXO-PROMPT-313: rejects stale analysis", async () => {
+    const { service, project, projects } = await setup();
+    await projects.appendVersion({ projectId: project.id, content: "new", source: "manual" });
+    expect((await service.getWorkspace(project.id))?.stale).toBe(true);
+    await expect(service.generateDraft(project.id, 2)).rejects.toThrow();
+  });
+  it("NEXO-PROMPT-314: a failed version write preserves decisions", async () => {
+    const { service, project, analysis, projects } = await setup();
+    for (const section of analysis.sections) await service.saveDecision(project.id, analysis.id, { sectionKey: section.key, state: section.key === "task" ? "confirmed" : "omitted", selectedOptions: [], customText: null, editedText: null });
+    vi.spyOn(projects, "appendVersionAfter").mockRejectedValue(new Error("failure"));
+    await expect(service.generateDraft(project.id, 1)).rejects.toThrow();
+    expect((await service.getWorkspace(project.id))?.decisions.filter((d) => d.state !== "pending")).toHaveLength(7);
+    expect(await projects.listVersions(project.id)).toHaveLength(1);
+  });
+});
