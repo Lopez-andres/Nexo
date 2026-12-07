@@ -19,7 +19,7 @@ Se creó un proyecto con análisis simulado en la base local mediante un script 
 | NEXO-PROMPT-311 | Comprobado | `prompt-draft.test.ts`: mismo resultado para la misma entrada. |
 | NEXO-PROMPT-312 | Comprobado | Chrome rechazó generar con todas omitidas e indicó incluir una sección. |
 | NEXO-PROMPT-313 | Comprobado | Tras generar y recargar, Chrome indicó análisis de v1 desactualizado frente a v2 y bloqueó generar. |
-| NEXO-PROMPT-314 | Por verificar | Servicio conserva decisiones ante fallo y handlers normalizan errores; falta probar interacción y fallo de persistencia en interfaz. |
+| NEXO-PROMPT-314 | Por verificar | Chrome conservó el texto y mostró error recuperable al guardar con PostgreSQL detenido; falta probar fallo al crear versión. |
 | NEXO-PROMPT-315 | Comprobado | Doble clic en Chrome creó solo v2; contrato concurrente pasa en memoria y PostgreSQL. |
 | NEXO-PROMPT-316 | Por verificar | Archivos del flujo no importan directamente adaptadores ni usan console; la raíz de composición compartida importa el adaptador existente de análisis. Falta demostrar toda la ruta de ejecución. |
 | NEXO-PROMPT-317 | Comprobado | Chrome conservó 4.001 caracteres y notificó exceso de uno. |
