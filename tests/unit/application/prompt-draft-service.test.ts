@@ -31,6 +31,14 @@ describe("draft service", () => {
     expect((await service.getWorkspace(project.id))?.stale).toBe(true);
     await expect(service.generateDraft(project.id, 2)).rejects.toThrow();
   });
+  it("NEXO-PROMPT-308: refuses to save if the preview is no longer current", async () => {
+    const { service, project, analysis, projects } = await setup();
+    for (const section of analysis.sections) await service.saveDecision(project.id, analysis.id, { sectionKey: section.key, state: section.key === "task" ? "confirmed" : "omitted", selectedOptions: [], customText: null, editedText: null });
+    const preview = await service.preview(project.id, analysis.id);
+    await service.saveSettings(project.id, analysis.id, { maxWords: 1000, excludeStructured: true });
+    await expect(service.generateDraft(project.id, 1, preview.markdown)).rejects.toThrow(/vista previa/);
+    expect(await projects.listVersions(project.id)).toHaveLength(1);
+  });
   it("NEXO-PROMPT-314: a failed version write preserves decisions", async () => {
     const { service, project, analysis, projects } = await setup();
     for (const section of analysis.sections) await service.saveDecision(project.id, analysis.id, { sectionKey: section.key, state: section.key === "task" ? "confirmed" : "omitted", selectedOptions: [], customText: null, editedText: null });

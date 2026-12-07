@@ -32,7 +32,7 @@ El navegador integrado informó que su host no está disponible. Se creó un pro
 ## Verificaciones
 
 - `npm run typecheck`: aprobado.
-- `npm test`: 17 archivos y 228 pruebas aprobados.
+- `npm test`: 17 archivos y 229 pruebas aprobados.
 - `npm run test:integration`: 6 archivos y 36 pruebas aprobados; prepara una base de pruebas vacía y aplica todas las migraciones.
 - `npm run db:deploy`: migraciones de T2 y T3 aplicadas en la base local existente.
 - `npm run build`: aprobado.
@@ -42,6 +42,6 @@ El navegador integrado informó que su host no está disponible. Se creó un pro
 
 - Completar los escenarios de T8 en navegador, incluyendo límites, recarga, doble clic y análisis desactualizado, y repetir la revisión con un análisis real cuando esté disponible.
 - Ampliar la cobertura automatizada de los criterios que hoy dependen de revisión visual.
-- Verificar que el contenido confirmado coincide con la vista previa si se modifican decisiones desde otra sesión entre ambas operaciones.
+- El servidor rechaza la confirmación si el contenido reconstruido ya no coincide con la vista previa; falta comprobar ese caso en el navegador.
 - Revisar la dependencia indirecta del adaptador de IA a través de la raíz de composición compartida; no se ha demostrado que el flujo completo evite importarla.
 - Claude revisa la aceptación técnica; Andrés acepta producto. No se modifica el estado de la especificación.

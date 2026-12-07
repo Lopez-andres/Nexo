@@ -19,6 +19,7 @@ export function handleSaveSettings(service: () => PromptDraftService, input: { p
 export function handlePreviewDraft(service: () => PromptDraftService, input: { projectId: string; analysisId: string }): Promise<DraftResult<{ markdown: string; warning: boolean }>> {
   return run(() => service().preview(input.projectId, input.analysisId));
 }
-export function handleGenerateDraft(service: () => PromptDraftService, input: { projectId: string; expectedActiveVersionNumber: number }): Promise<DraftResult<number>> {
-  return run(async () => (await service().generateDraft(input.projectId, input.expectedActiveVersionNumber)).number);
+export function handleGenerateDraft(service: () => PromptDraftService, input: { projectId: string; expectedActiveVersionNumber: number; expectedMarkdown: string }): Promise<DraftResult<number>> {
+  if (typeof input.expectedMarkdown !== "string") return Promise.resolve({ ok: false, message: "Revise la vista previa antes de guardar." });
+  return run(async () => (await service().generateDraft(input.projectId, input.expectedActiveVersionNumber, input.expectedMarkdown)).number);
 }

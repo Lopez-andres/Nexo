@@ -43,11 +43,12 @@ export class PromptDraftService {
     if (workspace.stale) throw new PromptVersionConflictError();
     return assembleDraft(workspace.analysis, workspace.decisions, workspace.settings);
   }
-  async generateDraft(projectId: string, expectedActiveVersionNumber: number) {
+  async generateDraft(projectId: string, expectedActiveVersionNumber: number, expectedMarkdown?: string) {
     const workspace = await this.getWorkspace(projectId);
     if (!workspace) throw new ValidationError("analysis", "Analice el prompt antes de generar un borrador.");
     if (workspace.stale || workspace.activeVersionNumber !== expectedActiveVersionNumber) throw new PromptVersionConflictError();
     const { markdown } = assembleDraft(workspace.analysis, workspace.decisions, workspace.settings);
+    if (expectedMarkdown !== undefined && expectedMarkdown !== markdown) throw new ValidationError("preview", "Las decisiones cambiaron. Revise nuevamente la vista previa.");
     return this.projects.appendVersionAfter({ projectId, content: markdown, source: "guided" }, expectedActiveVersionNumber);
   }
 }

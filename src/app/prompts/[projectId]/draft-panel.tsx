@@ -44,7 +44,7 @@ function DraftEditor({ projectId, workspace }: { projectId: string; workspace: D
     });
   }
   function showPreview() { startTransition(async () => { const result = await previewDraftAction({ projectId, analysisId: workspace.analysisId }); if (result.ok) { setPreview(result.data); setMessage(""); } else setMessage(result.message); }); }
-  function generate() { startTransition(async () => { const result = await generateDraftAction({ projectId, expectedActiveVersionNumber: workspace.activeVersionNumber }); if (result.ok) { setPreview(null); setMessage(`Versión v${result.data} guardada.`); router.refresh(); } else setMessage(result.message); }); }
+  function generate() { if (!preview) return; startTransition(async () => { const result = await generateDraftAction({ projectId, expectedActiveVersionNumber: workspace.activeVersionNumber, expectedMarkdown: preview.markdown }); if (result.ok) { setPreview(null); setMessage(`Versión v${result.data} guardada.`); router.refresh(); } else setMessage(result.message); }); }
   return <section className={styles.card} aria-labelledby="draft-title">
     <h2 id="draft-title">Borrador guiado</h2>
     {workspace.stale && <p role="alert">El análisis está desactualizado. Analice la versión activa para generar.</p>}
