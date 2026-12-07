@@ -45,7 +45,8 @@ export function assembleDraft(analysis: PromptAnalysisResult, decisions: readonl
   });
   if (ordered.some(({ decision }) => decision.state === "pending")) throw new ValidationError("decisions", "Decida todas las secciones antes de generar.");
   if (ordered.every(({ decision }) => decision.state === "omitted")) throw new ValidationError("decisions", "Incluya al menos una sección para generar el borrador.");
-  const spanish = analysis.language === "es";
+  const primaryLanguage = analysis.language.trim().toLowerCase().split(/[-_]/, 1)[0];
+  const spanish = primaryLanguage === "es";
   const headings = spanish ? ["Rol", "Tarea", "Audiencia", "Contexto", "Tono", "Formato", "Ejemplos"] : ["Role", "Task", "Audience", "Context", "Tone", "Format", "Examples"];
   const blocks: string[] = [];
   ordered.forEach(({ section, decision }, index) => {

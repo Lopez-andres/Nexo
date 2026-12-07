@@ -13,6 +13,11 @@ describe("prompt draft", () => {
     expect(assembleDraft(analysis, decisions, settings)).toEqual(es);
     expect(assembleDraft({ ...analysis, language: "en" }, decisions, settings).markdown).toBe("## Task\n\nResumir el artículo en tres viñetas.\n");
   });
+  it("resolves the primary language subcode case-insensitively", () => {
+    expect(assembleDraft({ ...analysis, language: "es-CO" }, decisions, settings).markdown).toBe("## Tarea\n\nResumir el artículo en tres viñetas.\n");
+    expect(assembleDraft({ ...analysis, language: "ES" }, decisions, settings).markdown).toBe("## Tarea\n\nResumir el artículo en tres viñetas.\n");
+    expect(assembleDraft({ ...analysis, language: "fr" }, decisions, settings).markdown).toBe("## Task\n\nResumir el artículo en tres viñetas.\n");
+  });
   it("NEXO-PROMPT-304, 317: rejects empty and oversized answers", () => {
     const decision = { ...decisions[0]!, state: "answered" as const };
     expect(() => validateSectionDecision(analysis.sections[0]!, decision)).toThrow();
