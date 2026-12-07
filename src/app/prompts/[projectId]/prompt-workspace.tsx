@@ -5,10 +5,12 @@ import { useState, useTransition, type FormEvent } from "react";
 
 import { saveVersionAction } from "../actions";
 import { AnalysisPanel, type AnalysisView } from "./analysis-panel";
+import { DraftPanel, type DraftPanelView } from "./draft-panel";
 import { SAVE_FAILURE_MESSAGE, validateVersionContent } from "../handlers";
 import styles from "../prompts.module.css";
 
 export interface VersionView {
+  readonly source: "manual" | "guided";
   readonly number: number;
   readonly content: string;
   readonly createdAtIso: string;
@@ -22,11 +24,12 @@ interface Props {
   readonly versions: readonly VersionView[];
   /** Último análisis persistido, si existe. */
   readonly analysis: AnalysisView | null;
+  readonly draftWorkspace: DraftPanelView | null;
 }
 
 type Notice = { readonly kind: "success" | "error"; readonly text: string } | null;
 
-export function PromptWorkspaceView({ projectId, baseText, versions, analysis }: Props) {
+export function PromptWorkspaceView({ projectId, baseText, versions, analysis, draftWorkspace }: Props) {
   const router = useRouter();
   const active = versions.at(-1) ?? null;
   const activeContent = active?.content ?? baseText;
@@ -162,7 +165,7 @@ export function PromptWorkspaceView({ projectId, baseText, versions, analysis }:
                     <summary>
                       <span className={styles.versionNumber}>v{version.number}</span>
                       {isActive && <span className={styles.tagActive}>activa</span>}
-                      <span className={styles.tagMuted}>manual</span>
+                      <span className={styles.tagMuted}>{version.source === "guided" ? "guiada" : "manual"}</span>
                       <time dateTime={version.createdAtIso} className={styles.hint}>
                         {version.createdAtLabel}
                       </time>
@@ -182,6 +185,7 @@ export function PromptWorkspaceView({ projectId, baseText, versions, analysis }:
         hasUnsavedChanges={hasChanges}
         analysis={analysis}
       />
+      <DraftPanel projectId={projectId} workspace={draftWorkspace} />
     </div>
   );
 }
