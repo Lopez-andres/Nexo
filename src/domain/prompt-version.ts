@@ -9,7 +9,7 @@ export type PromptVersionId = string;
  * editado por el usuario). Los orígenes asistidos por IA se añadirán cuando su
  * especificación esté aprobada.
  */
-export const PROMPT_VERSION_SOURCES = ["manual"] as const;
+export const PROMPT_VERSION_SOURCES = ["manual", "guided"] as const;
 export type PromptVersionSource = (typeof PROMPT_VERSION_SOURCES)[number];
 
 /**

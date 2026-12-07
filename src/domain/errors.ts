@@ -12,6 +12,10 @@ export class DomainError extends Error {
   }
 }
 
+export class PromptVersionConflictError extends DomainError {
+  constructor() { super("prompt_version_conflict", "La versión activa cambió. Recargue el proyecto y vuelva a analizar."); }
+}
+
 export class ValidationError extends DomainError {
   constructor(
     readonly field: string,

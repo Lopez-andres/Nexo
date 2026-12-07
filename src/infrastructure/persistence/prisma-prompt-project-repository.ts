@@ -1,4 +1,4 @@
-import { PromptProjectNotFoundError } from "@/domain/errors";
+import { PromptProjectNotFoundError, PromptVersionConflictError } from "@/domain/errors";
 import type {
   ProjectWithInitialVersion,
   PromptProjectRepository,
@@ -20,10 +20,12 @@ import {
 
 const SOURCE_TO_DB: Record<PromptVersionSource, DbPromptVersionSource> = {
   manual: DbPromptVersionSource.MANUAL,
+  guided: DbPromptVersionSource.GUIDED,
 };
 
 const SOURCE_FROM_DB: Record<DbPromptVersionSource, PromptVersionSource> = {
   [DbPromptVersionSource.MANUAL]: "manual",
+  [DbPromptVersionSource.GUIDED]: "guided",
 };
 
 function toProject(row: DbPromptProject): PromptProject {
@@ -119,6 +121,18 @@ export class PrismaPromptProjectRepository implements PromptProjectRepository {
           source: SOURCE_TO_DB[input.source],
         },
       });
+    });
+    return toVersion(row);
+  }
+
+  async appendVersionAfter(input: NewPromptVersion, expectedVersionNumber: number): Promise<PromptVersion> {
+    if (!isUuid(input.projectId)) throw new PromptProjectNotFoundError(input.projectId);
+    const row = await this.prisma.$transaction(async (tx) => {
+      const locked = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM prompt_projects WHERE id = ${input.projectId}::uuid FOR UPDATE`;
+      if (!locked.length) throw new PromptProjectNotFoundError(input.projectId);
+      const latest = await tx.promptVersion.aggregate({ where: { projectId: input.projectId }, _max: { number: true } });
+      if (latest._max.number !== expectedVersionNumber) throw new PromptVersionConflictError();
+      return tx.promptVersion.create({ data: { projectId: input.projectId, number: expectedVersionNumber + 1, content: input.content, source: SOURCE_TO_DB[input.source] } });
     });
     return toVersion(row);
   }

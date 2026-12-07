@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { PromptProjectNotFoundError } from "@/domain/errors";
+import { PromptProjectNotFoundError, PromptVersionConflictError } from "@/domain/errors";
 import type {
   ProjectWithInitialVersion,
   PromptProjectRepository,
@@ -67,6 +67,13 @@ export class InMemoryPromptProjectRepository implements PromptProjectRepository 
 
   async findVersion(projectId: PromptProjectId, number: number): Promise<PromptVersion | null> {
     return this.versions.get(projectId)?.find((version) => version.number === number) ?? null;
+  }
+
+  async appendVersionAfter(input: NewPromptVersion, expectedVersionNumber: number): Promise<PromptVersion> {
+    const existing = this.versions.get(input.projectId);
+    if (!existing) throw new PromptProjectNotFoundError(input.projectId);
+    if (existing.at(-1)?.number !== expectedVersionNumber) throw new PromptVersionConflictError();
+    return this.appendVersion(input);
   }
 
   async listVersions(projectId: PromptProjectId): Promise<PromptVersion[]> {

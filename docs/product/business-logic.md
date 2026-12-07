@@ -58,7 +58,6 @@ Entrada → análisis → preguntas faltantes → selección del usuario
 
 ## Reglas que todavía no deben darse por definitivas
 
-- Las siete secciones del prompt creator pueden cambiar en el producto independiente.
 - El modelo de versiones y el historial de cinco elementos son decisiones del artefacto, no requisitos aprobados.
 - El uso de temperatura, top-p, top-k y `maxTokens` depende del proveedor y no debe exponerse como contrato universal.
 - Las técnicas “Chain of Thought” y “ReAct” requieren revisión de seguridad y de compatibilidad con el proveedor.

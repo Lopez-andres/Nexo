@@ -1,5 +1,6 @@
 import { PromptAnalysisService } from "@/application/prompt-analysis-service";
 import { PromptProjectService } from "@/application/prompt-project-service";
+import { PromptDraftService } from "@/application/prompt-draft-service";
 import type { CurrentOwnerProvider } from "@/domain/ports/current-owner";
 
 import { createAnthropicPromptAnalyzer } from "./ai/anthropic-prompt-analyzer";
@@ -7,6 +8,7 @@ import { LocalWorkspaceOwnerProvider } from "./persistence/local-workspace-owner
 import { getPrismaClient } from "./persistence/prisma-client";
 import { PrismaPromptAnalysisRepository } from "./persistence/prisma-prompt-analysis-repository";
 import { PrismaPromptProjectRepository } from "./persistence/prisma-prompt-project-repository";
+import { PrismaPromptDraftRepository } from "./persistence/prisma-prompt-draft-repository";
 
 /**
  * Raíz de composición del servidor: único lugar donde la aplicación conecta
@@ -15,6 +17,11 @@ import { PrismaPromptProjectRepository } from "./persistence/prisma-prompt-proje
  */
 export function getPromptProjectService(): PromptProjectService {
   return new PromptProjectService(new PrismaPromptProjectRepository(getPrismaClient()));
+}
+
+export function getPromptDraftService(): PromptDraftService {
+  const prisma = getPrismaClient();
+  return new PromptDraftService(new PrismaPromptProjectRepository(prisma), new PrismaPromptAnalysisRepository(prisma), new PrismaPromptDraftRepository(prisma));
 }
 
 /**

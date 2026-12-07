@@ -97,7 +97,7 @@ El proyecto versionado es la unidad principal de trabajo. Este contrato es conce
 ## Preguntas abiertas
 
 - Las alternativas y recomendaciones están en [tablero de decisiones](../../docs/product/prompt-creator-decision-board.md).
-- ¿Qué secciones serán obligatorias, opcionales o dinámicas?
+- Secciones: las siete son definitivas (D-PR-007). Queda por definir cuáles son obligatorias u opcionales.
 - ¿Cómo se definirá el límite de palabras frente a tokens?
 - ¿Qué proveedor o proveedores se soportarán en el MVP?
 - ¿Qué significa guardar un proyecto y qué datos se sincronizan?

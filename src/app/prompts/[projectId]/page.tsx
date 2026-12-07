@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 
 import { PromptProjectNotFoundError } from "@/domain/errors";
 import type { PromptSectionKey } from "@/domain/prompt-analysis";
-import { getPromptAnalysisService, getPromptProjectService } from "@/infrastructure/composition";
+import { getPromptAnalysisService, getPromptProjectService, getPromptDraftService } from "@/infrastructure/composition";
 
 import { SiteHeader } from "../../_components/site-header";
 import styles from "../prompts.module.css";
@@ -47,6 +47,7 @@ export default async function PromptProjectPage({
 
   // Último análisis persistido (NEXO-AI-009). Leerlo no requiere configuración de IA.
   const latest = await getPromptAnalysisService().getLatestAnalysis(projectId);
+  const draftWorkspace = await getPromptDraftService().getWorkspace(projectId);
   const analysis: AnalysisView | null = latest && {
     sourceVersionNumber:
       workspace.versions.find((version) => version.id === latest.sourceVersionId)?.number ?? null,
@@ -67,6 +68,7 @@ export default async function PromptProjectPage({
 
   const versions: VersionView[] = workspace.versions.map((version) => ({
     number: version.number,
+    source: version.source,
     content: version.content,
     // Se formatea en el servidor para que cliente y servidor rendericen lo mismo.
     createdAtIso: version.createdAt.toISOString(),
@@ -80,10 +82,12 @@ export default async function PromptProjectPage({
         <p className={styles.eyebrow}>Proyecto de prompt</p>
         <h1 className={styles.title}>{workspace.project.name}</h1>
         <PromptWorkspaceView
+          key={workspace.activeVersion?.id ?? "empty"}
           projectId={workspace.project.id}
           baseText={workspace.project.baseText}
           versions={versions}
           analysis={analysis}
+          draftWorkspace={draftWorkspace && { analysisId: draftWorkspace.analysis.id, sections: draftWorkspace.analysis.sections, decisions: draftWorkspace.decisions, settings: draftWorkspace.settings, stale: draftWorkspace.stale, activeVersionNumber: draftWorkspace.activeVersionNumber }}
         />
       </main>
     </>

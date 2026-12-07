@@ -15,6 +15,7 @@ Las especificaciones son el contrato que Codex implementa bajo la dirección té
 - [Análisis estructurado de prompts](ai/SPEC-AI-001.md)
 - [Creador de prompts](prompt-creator/SPEC.md)
 - [Creador de prompts: espacio de trabajo persistente](prompt-creator/SPEC-PROMPT-002.md)
+- [Creador de prompts: respuestas y borrador estructurado](prompt-creator/SPEC-PROMPT-003.md)
 - [Creador de skills](skills-creator/SPEC.md)
 - [Creador de informes](reports-creator/SPEC.md)
 - [Plantilla de especificación](_template.md)
