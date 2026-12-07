@@ -7,9 +7,9 @@ Se creó un proyecto con análisis simulado en la base local mediante un script 
 | Criterio | Estado | Evidencia y límite |
 |---|---|---|
 | NEXO-PROMPT-301 | Comprobado | Chrome mostró siete secciones ordenadas con decisión pendiente inicial. |
-| NEXO-PROMPT-302 | Por verificar | Preguntas y opciones visibles; falta probar selección, texto propio y omisión en interacción. |
-| NEXO-PROMPT-303 | Por verificar | Texto completo y confirmar visibles; falta probar edición y omisión interactiva. |
-| NEXO-PROMPT-304 | Por verificar | Validación y handler probados; falta verificar el estado en interfaz. |
+| NEXO-PROMPT-302 | Comprobado | Chrome permitió seleccionar dos opciones, añadir texto propio y omitir. |
+| NEXO-PROMPT-303 | Comprobado | Chrome permitió confirmar, editar y omitir una sección completa. |
+| NEXO-PROMPT-304 | Comprobado | Chrome rechazó respuesta vacía con mensaje accionable. |
 | NEXO-PROMPT-305 | Comprobado | Tras recargar Chrome, las siete decisiones persistieron. |
 | NEXO-PROMPT-306 | Comprobado | Generar estuvo deshabilitado con pendientes y habilitado con 7 de 7 decididas. |
 | NEXO-PROMPT-307 | Comprobado | Chrome mostró vista previa antes de confirmar. |
@@ -17,17 +17,17 @@ Se creó un proyecto con análisis simulado en la base local mediante un script 
 | NEXO-PROMPT-309 | Comprobado | `prompt-draft.test.ts`: sección omitida ausente del Markdown. |
 | NEXO-PROMPT-310 | Comprobado | `prompt-draft.test.ts`: opciones en orden del análisis y respuesta al final. |
 | NEXO-PROMPT-311 | Comprobado | `prompt-draft.test.ts`: mismo resultado para la misma entrada. |
-| NEXO-PROMPT-312 | Por verificar | Dominio rechaza todas omitidas; falta comprobar mensaje y bloqueo en interfaz. |
+| NEXO-PROMPT-312 | Comprobado | Chrome rechazó generar con todas omitidas e indicó incluir una sección. |
 | NEXO-PROMPT-313 | Comprobado | Tras generar y recargar, Chrome indicó análisis de v1 desactualizado frente a v2 y bloqueó generar. |
 | NEXO-PROMPT-314 | Por verificar | Servicio conserva decisiones ante fallo y handlers normalizan errores; falta probar interacción y fallo de persistencia en interfaz. |
-| NEXO-PROMPT-315 | Por verificar | Contrato concurrente pasa en memoria y PostgreSQL; falta doble clic en navegador. |
+| NEXO-PROMPT-315 | Comprobado | Doble clic en Chrome creó solo v2; contrato concurrente pasa en memoria y PostgreSQL. |
 | NEXO-PROMPT-316 | Por verificar | Archivos del flujo no importan directamente adaptadores ni usan console; la raíz de composición compartida importa el adaptador existente de análisis. Falta demostrar toda la ruta de ejecución. |
-| NEXO-PROMPT-317 | Por verificar | Dominio rechaza 4.001 caracteres; falta verificar preservación y mensaje en interfaz. |
+| NEXO-PROMPT-317 | Comprobado | Chrome conservó 4.001 caracteres y notificó exceso de uno. |
 | NEXO-PROMPT-318 | Por verificar | Dominio devuelve aviso para salida larga; falta verificar visualización y continuación. |
 | NEXO-PROMPT-319 | Comprobado | `prompt-draft.test.ts`: frase fija para 1.000 palabras. |
 | NEXO-PROMPT-320 | Comprobado | `prompt-draft.test.ts`: salida exacta sin instrucción de longitud. |
-| NEXO-PROMPT-321 | Por verificar | Dominio rechaza valor fuera del rango; falta comprobar conservación de decisiones en interfaz. |
-| NEXO-PROMPT-322 | Por verificar | Dominio prueba la frase con y sin exclusión; falta revisar el control visual. |
+| NEXO-PROMPT-321 | Comprobado | Chrome rechazó 49 palabras conservando las decisiones visibles. |
+| NEXO-PROMPT-322 | Comprobado | Vistas previas en Chrome con y sin exclusión mostraron la frase correspondiente. |
 
 ## Verificaciones
 
