@@ -19,11 +19,11 @@ Se creó un proyecto con análisis simulado en la base local mediante un script 
 | NEXO-PROMPT-311 | Comprobado | `prompt-draft.test.ts`: mismo resultado para la misma entrada. |
 | NEXO-PROMPT-312 | Comprobado | Chrome rechazó generar con todas omitidas e indicó incluir una sección. |
 | NEXO-PROMPT-313 | Comprobado | Tras generar y recargar, Chrome indicó análisis de v1 desactualizado frente a v2 y bloqueó generar. |
-| NEXO-PROMPT-314 | Por verificar | Chrome conservó el texto y mostró error recuperable al guardar con PostgreSQL detenido; falta probar fallo al crear versión. |
+| NEXO-PROMPT-314 | Comprobado | Con PostgreSQL detenido, Chrome conservó el texto al fallar una decisión; al fallar la creación conservó la vista previa y mostró un error recuperable. El historial siguió en v1 y el reintento tras restablecer la base creó v2. |
 | NEXO-PROMPT-315 | Comprobado | Doble clic en Chrome creó solo v2; contrato concurrente pasa en memoria y PostgreSQL. |
 | NEXO-PROMPT-316 | Por verificar | Archivos del flujo no importan directamente adaptadores ni usan console; la raíz de composición compartida importa el adaptador existente de análisis. Falta demostrar toda la ruta de ejecución. |
 | NEXO-PROMPT-317 | Comprobado | Chrome conservó 4.001 caracteres y notificó exceso de uno. |
-| NEXO-PROMPT-318 | Por verificar | Dominio devuelve aviso para salida larga; falta verificar visualización y continuación. |
+| NEXO-PROMPT-318 | Comprobado | Chrome mostró el aviso para un borrador de más de 12.000 caracteres y permitió continuar hasta guardar v2. |
 | NEXO-PROMPT-319 | Comprobado | `prompt-draft.test.ts`: frase fija para 1.000 palabras. |
 | NEXO-PROMPT-320 | Comprobado | `prompt-draft.test.ts`: salida exacta sin instrucción de longitud. |
 | NEXO-PROMPT-321 | Comprobado | Chrome rechazó 49 palabras conservando las decisiones visibles. |
@@ -40,7 +40,7 @@ Se creó un proyecto con análisis simulado en la base local mediante un script 
 
 ## Pendientes
 
-- Completar en navegador los límites de texto, exclusión desactivada, doble clic y versión manual obsoleta; repetir la revisión con análisis real cuando esté disponible.
+- Repetir la revisión con análisis real cuando esté disponible.
 - Ampliar la cobertura automatizada de los criterios que hoy dependen de revisión visual.
 - El servidor rechaza la confirmación si el contenido reconstruido ya no coincide con la vista previa; falta comprobar ese caso en el navegador.
 - Revisar la dependencia indirecta del adaptador de IA a través de la raíz de composición compartida; no se ha demostrado que el flujo completo evite importarla.
