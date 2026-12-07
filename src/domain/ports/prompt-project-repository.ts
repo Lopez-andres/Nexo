@@ -29,6 +29,7 @@ export interface PromptProjectRepository {
   createProjectWithInitialVersion(input: NewPromptProject): Promise<ProjectWithInitialVersion>;
   findProjectById(id: PromptProjectId): Promise<PromptProject | null>;
   appendVersion(input: NewPromptVersion): Promise<PromptVersion>;
+  appendVersionAfter(input: NewPromptVersion, expectedVersionNumber: number): Promise<PromptVersion>;
   findVersion(projectId: PromptProjectId, number: number): Promise<PromptVersion | null>;
   listVersions(projectId: PromptProjectId): Promise<PromptVersion[]>;
 }

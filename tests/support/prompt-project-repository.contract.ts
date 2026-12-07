@@ -133,6 +133,15 @@ export function describePromptProjectRepositoryContract(
       ).rejects.toBeInstanceOf(PromptProjectNotFoundError);
     });
 
+    it("NEXO-PROMPT-315: concurrent expected-version writes create one guided version", async () => {
+      const { project } = await repository.createProjectWithInitialVersion({ ownerId, name: "P", baseText: "Base" });
+      const input = { projectId: project.id, content: "Draft", source: "guided" as const };
+      const results = await Promise.allSettled([repository.appendVersionAfter(input, 1), repository.appendVersionAfter(input, 1)]);
+      expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+      expect(results.filter((result) => result.status === "rejected")).toHaveLength(1);
+      expect(await repository.listVersions(project.id)).toHaveLength(2);
+    });
+
     it("devuelve null o lista vacía para versiones inexistentes", async () => {
       const project = await newProject();
       expect(await repository.findVersion(project.id, 1)).toBeNull();

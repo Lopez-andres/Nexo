@@ -76,6 +76,7 @@ model PromptAnalysis {
 
 enum PromptVersionSource {
   MANUAL @map("manual")
+  GUIDED @map("guided")
 
   @@map("prompt_version_source")
 }
