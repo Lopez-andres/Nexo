@@ -1,0 +1,20 @@
+# Especificaciones de Nexo
+
+Las especificaciones son el contrato que Codex implementa bajo la dirección técnica de Claude. Una carpeta por módulo evita mezclar decisiones y criterios de aceptación.
+
+## Estados
+
+- `propuesta`: en discusión.
+- `aprobada`: lista para construcción.
+- `implementada`: construida y verificada.
+- `superseded`: reemplazada por otra especificación o decisión.
+
+## Módulos
+
+- [Fundación ejecutable](foundation/SPEC.md)
+- [Análisis estructurado de prompts](ai/SPEC-AI-001.md)
+- [Creador de prompts](prompt-creator/SPEC.md)
+- [Creador de prompts: espacio de trabajo persistente](prompt-creator/SPEC-PROMPT-002.md)
+- [Creador de skills](skills-creator/SPEC.md)
+- [Creador de informes](reports-creator/SPEC.md)
+- [Plantilla de especificación](_template.md)

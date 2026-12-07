@@ -1,0 +1,81 @@
+// Modelo persistente inicial de Nexo (SPEC-FOUNDATION-001).
+// Alcance: usuarios, proyectos de prompt y versiones.
+// ProviderConnection existe solo como contrato de dominio hasta decidir
+// la gestión de secretos (ver riesgos del SPEC).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id        String          @id @default(uuid()) @db.Uuid
+  email     String          @unique
+  createdAt DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  projects  PromptProject[]
+
+  @@map("users")
+}
+
+model PromptProject {
+  id        String          @id @default(uuid()) @db.Uuid
+  ownerId   String          @map("owner_id") @db.Uuid
+  owner     User            @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  name      String
+  baseText  String          @map("base_text")
+  createdAt DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+  versions  PromptVersion[]
+  analyses  PromptAnalysis[]
+
+  @@index([ownerId])
+  @@map("prompt_projects")
+}
+
+model PromptVersion {
+  id        String              @id @default(uuid()) @db.Uuid
+  projectId String              @map("project_id") @db.Uuid
+  // Restrict: borrar un proyecto no puede eliminar en silencio su historial.
+  project   PromptProject       @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  number    Int
+  content   String
+  source    PromptVersionSource
+  createdAt DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  analyses  PromptAnalysis[]
+
+  // Garantiza números de versión únicos e incrementales por proyecto,
+  // también ante escrituras concurrentes.
+  @@unique([projectId, number])
+  // Destino de la clave foránea compuesta de PromptAnalysis.
+  @@unique([projectId, id])
+  @@map("prompt_versions")
+}
+
+// Análisis estructurado de una versión (SPEC-AI-001). Solo se guardan
+// resultados que ya pasaron la validación del contrato de dominio.
+model PromptAnalysis {
+  id              String        @id @default(uuid()) @db.Uuid
+  projectId       String        @map("project_id") @db.Uuid
+  project         PromptProject @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  sourceVersionId String        @map("source_version_id") @db.Uuid
+  // Clave compuesta: la versión analizada pertenece obligatoriamente al proyecto.
+  sourceVersion   PromptVersion @relation(fields: [projectId, sourceVersionId], references: [projectId, id], onDelete: Restrict)
+  providerType    String        @map("provider_type")
+  model           String
+  language        String
+  sections        Json
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([projectId, createdAt(sort: Desc)])
+  @@map("prompt_analyses")
+}
+
+enum PromptVersionSource {
+  MANUAL @map("manual")
+
+  @@map("prompt_version_source")
+}

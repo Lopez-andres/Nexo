@@ -1,0 +1,40 @@
+import { PromptAnalysisService } from "@/application/prompt-analysis-service";
+import { PromptProjectService } from "@/application/prompt-project-service";
+import type { CurrentOwnerProvider } from "@/domain/ports/current-owner";
+
+import { createAnthropicPromptAnalyzer } from "./ai/anthropic-prompt-analyzer";
+import { LocalWorkspaceOwnerProvider } from "./persistence/local-workspace-owner";
+import { getPrismaClient } from "./persistence/prisma-client";
+import { PrismaPromptAnalysisRepository } from "./persistence/prisma-prompt-analysis-repository";
+import { PrismaPromptProjectRepository } from "./persistence/prisma-prompt-project-repository";
+
+/**
+ * Raíz de composición del servidor: único lugar donde la aplicación conecta
+ * los casos de uso con Prisma. La capa de presentación (`src/app`) importa
+ * de aquí y nunca de Prisma directamente (NEXO-PROMPT-209).
+ */
+export function getPromptProjectService(): PromptProjectService {
+  return new PromptProjectService(new PrismaPromptProjectRepository(getPrismaClient()));
+}
+
+/**
+ * Análisis de prompts. El adaptador de Anthropic se crea al analizar: abrir
+ * un proyecto no exige configuración de IA.
+ */
+export function getPromptAnalysisService(): PromptAnalysisService {
+  const prisma = getPrismaClient();
+  return new PromptAnalysisService(
+    new PrismaPromptProjectRepository(prisma),
+    new PrismaPromptAnalysisRepository(prisma),
+    () => createAnthropicPromptAnalyzer(),
+  );
+}
+
+export function getCurrentOwnerProvider(): CurrentOwnerProvider {
+  return new LocalWorkspaceOwnerProvider(getPrismaClient());
+}
+
+/** Resuelve si la base responde; rechaza en caso contrario. */
+export async function pingDatabase(): Promise<void> {
+  await getPrismaClient().$queryRaw`SELECT 1`;
+}

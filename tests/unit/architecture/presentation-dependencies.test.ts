@@ -1,0 +1,73 @@
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+
+import { describe, expect, it } from "vitest";
+
+import { PROJECT_ROOT } from "../../support/test-env";
+
+/**
+ * NEXO-PROMPT-209: la presentación (`src/app`) usa casos de uso a través de
+ * la raíz de composición y nunca accede a Prisma directamente.
+ * NEXO-AI-001: la presentación no importa SDKs de IA ni adaptadores; el
+ * análisis llega por la acción de servidor y la raíz de composición. La única
+ * acción de análisis es «Analizar prompt» del panel (SPEC-AI-001 sustituye la
+ * restricción de NEXO-PROMPT-208).
+ */
+const APP_DIR = path.join(PROJECT_ROOT, "src", "app");
+
+function listSourceFiles(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) return listSourceFiles(full);
+    return /\.tsx?$/.test(entry.name) ? [full] : [];
+  });
+}
+
+const IMPORT_PATTERN =
+  /(?:import|export)[^'"]*?from\s*["']([^"']+)["']|import\(\s*["']([^"']+)["']\s*\)/g;
+const importsOf = (source: string) =>
+  [...source.matchAll(IMPORT_PATTERN)].map((m) => m[1] ?? m[2] ?? "");
+
+const files = listSourceFiles(APP_DIR).map((f) => [path.relative(PROJECT_ROOT, f), f] as const);
+
+describe("Dependencias de la presentación (NEXO-PROMPT-209)", () => {
+  it("encuentra archivos de presentación que inspeccionar", () => {
+    expect(files.length).toBeGreaterThan(8);
+  });
+
+  it.each(files)("%s no importa Prisma ni la capa de persistencia", (_relative, file) => {
+    for (const specifier of importsOf(readFileSync(file, "utf8"))) {
+      expect(specifier).not.toMatch(/@prisma\/|generated\/prisma|^prisma$|\bpg\b/);
+      expect(specifier).not.toMatch(/infrastructure\/persistence/);
+    }
+  });
+
+  it.each(files)("%s: un componente de cliente no importa infraestructura", (_relative, file) => {
+    const source = readFileSync(file, "utf8");
+    if (!/^\s*["']use client["']/.test(source)) return;
+    for (const specifier of importsOf(source)) {
+      expect(specifier).not.toMatch(/infrastructure/);
+    }
+  });
+
+  it.each(files)("%s no importa SDKs ni adaptadores de IA (NEXO-AI-001)", (_relative, file) => {
+    for (const specifier of importsOf(readFileSync(file, "utf8"))) {
+      expect(specifier).not.toMatch(/@anthropic-ai|openai|@google\/gen|@ai-sdk|infrastructure\/ai/);
+    }
+  });
+
+  it("solo el panel de análisis ofrece analizar, y lo hace mediante la acción de servidor", () => {
+    const offering = files.filter(([, file]) =>
+      /<(button|Link|a)\b[^>]*>[^<]*(analiz|mejorar con|generar con)/i.test(readFileSync(file, "utf8")),
+    );
+    expect(offering.map(([relative]) => relative)).toEqual(["src/app/prompts/[projectId]/analysis-panel.tsx"]);
+    const panel = readFileSync(offering[0]![1], "utf8");
+    expect(panel).toContain('from "../analysis-actions"');
+    expect(panel).toMatch(/^\s*["']use client["']/);
+  });
+
+  it("la acción de análisis se ejecuta en el servidor", () => {
+    const actions = readFileSync(path.join(APP_DIR, "prompts", "analysis-actions.ts"), "utf8");
+    expect(actions).toMatch(/^\s*["']use server["']/);
+  });
+});

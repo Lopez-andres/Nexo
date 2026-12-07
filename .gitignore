@@ -1,0 +1,21 @@
+# Dependencias
+node_modules/
+
+# Next.js
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+
+# Cliente Prisma generado (se regenera con `npm install` / `npm run db:generate`)
+src/generated/
+
+# Entorno: nunca versionar valores reales
+.env
+.env.*
+!.env.example
+
+# Sistema y editores
+.DS_Store
+*.log
+coverage/
