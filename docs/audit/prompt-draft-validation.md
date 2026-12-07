@@ -1,24 +1,24 @@
 # Validación de SPEC-PROMPT-003
 
-**Fecha:** 2026-12-07. **Estado:** aceptación pendiente; revisión visual no ejecutada.
+**Fecha:** 2026-12-07. **Estado:** revisión manual parcial; aceptación pendiente.
 
-El navegador integrado informó que su host no está disponible. Se creó un proyecto con un análisis simulado en la base local mediante un script temporal, que no se conservó en el repositorio. No se ha probado el flujo en el navegador ni con un análisis real.
+Se creó un proyecto con análisis simulado en la base local mediante un script temporal que se eliminó. Chrome confirmó las siete secciones y estados, persistencia y recuperación de decisiones, extensión de 1.000 palabras con exclusión activa, vista previa exacta, creación de v2 guiada con v1 intacta y aviso de análisis obsoleto al recargar. No se probó con análisis real ni se completaron los escenarios de límite de texto, exclusión desactivada o doble clic.
 
 | Criterio | Estado | Evidencia y límite |
 |---|---|---|
-| NEXO-PROMPT-301 | Por verificar | El servicio inicializa las siete decisiones; falta comprobación visual. |
-| NEXO-PROMPT-302 | Por verificar | Panel implementado; falta comprobación visual e interacción. |
-| NEXO-PROMPT-303 | Por verificar | Panel implementado; falta comprobación visual e interacción. |
+| NEXO-PROMPT-301 | Comprobado | Chrome mostró siete secciones ordenadas con decisión pendiente inicial. |
+| NEXO-PROMPT-302 | Por verificar | Preguntas y opciones visibles; falta probar selección, texto propio y omisión en interacción. |
+| NEXO-PROMPT-303 | Por verificar | Texto completo y confirmar visibles; falta probar edición y omisión interactiva. |
 | NEXO-PROMPT-304 | Por verificar | Validación y handler probados; falta verificar el estado en interfaz. |
-| NEXO-PROMPT-305 | Por verificar | Contrato de persistencia pasa en memoria y PostgreSQL; falta recargar interfaz. |
-| NEXO-PROMPT-306 | Por verificar | Condición implementada en panel; falta comprobación visual. |
-| NEXO-PROMPT-307 | Por verificar | Servicio de vista previa probado; falta confirmar el flujo visual. |
-| NEXO-PROMPT-308 | Por verificar | Servicio conserva la versión anterior; falta confirmar el contenido mostrado en interfaz. |
+| NEXO-PROMPT-305 | Comprobado | Tras recargar Chrome, las siete decisiones persistieron. |
+| NEXO-PROMPT-306 | Comprobado | Generar estuvo deshabilitado con pendientes y habilitado con 7 de 7 decididas. |
+| NEXO-PROMPT-307 | Comprobado | Chrome mostró vista previa antes de confirmar. |
+| NEXO-PROMPT-308 | Comprobado | Se guardó v2 con el Markdown previsualizado; v1 quedó intacta en historial. |
 | NEXO-PROMPT-309 | Comprobado | `prompt-draft.test.ts`: sección omitida ausente del Markdown. |
 | NEXO-PROMPT-310 | Comprobado | `prompt-draft.test.ts`: opciones en orden del análisis y respuesta al final. |
 | NEXO-PROMPT-311 | Comprobado | `prompt-draft.test.ts`: mismo resultado para la misma entrada. |
 | NEXO-PROMPT-312 | Por verificar | Dominio rechaza todas omitidas; falta comprobar mensaje y bloqueo en interfaz. |
-| NEXO-PROMPT-313 | Por verificar | Servicio detecta y rechaza análisis obsoleto; falta comprobar interfaz. |
+| NEXO-PROMPT-313 | Comprobado | Tras generar y recargar, Chrome indicó análisis de v1 desactualizado frente a v2 y bloqueó generar. |
 | NEXO-PROMPT-314 | Por verificar | Servicio conserva decisiones ante fallo y handlers normalizan errores; falta probar interacción y fallo de persistencia en interfaz. |
 | NEXO-PROMPT-315 | Por verificar | Contrato concurrente pasa en memoria y PostgreSQL; falta doble clic en navegador. |
 | NEXO-PROMPT-316 | Por verificar | Archivos del flujo no importan directamente adaptadores ni usan console; la raíz de composición compartida importa el adaptador existente de análisis. Falta demostrar toda la ruta de ejecución. |
@@ -40,7 +40,7 @@ El navegador integrado informó que su host no está disponible. Se creó un pro
 
 ## Pendientes
 
-- Completar los escenarios de T8 en navegador, incluyendo límites, recarga, doble clic y análisis desactualizado, y repetir la revisión con un análisis real cuando esté disponible.
+- Completar en navegador los límites de texto, exclusión desactivada, doble clic y versión manual obsoleta; repetir la revisión con análisis real cuando esté disponible.
 - Ampliar la cobertura automatizada de los criterios que hoy dependen de revisión visual.
 - El servidor rechaza la confirmación si el contenido reconstruido ya no coincide con la vista previa; falta comprobar ese caso en el navegador.
 - Revisar la dependencia indirecta del adaptador de IA a través de la raíz de composición compartida; no se ha demostrado que el flujo completo evite importarla.
