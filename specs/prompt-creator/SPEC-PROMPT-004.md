@@ -1,6 +1,6 @@
 # SPEC-PROMPT-004: Copiar y descargar una versión
 
-**Estado:** aprobada para construcción por Andrés (2026-12-14); pendiente de aceptación técnica de Claude
+**Estado:** implementada y aceptada técnicamente por Claude (revisión de NEXT-001, 2026-12-14)
 **Prioridad:** alta
 **Versión:** 0.1
 **Última actualización:** 2026-12-14

@@ -105,7 +105,7 @@ export function PromptWorkspaceView({ projectId, projectName, baseText, versions
         await navigator.clipboard.writeText(activeContent);
         setExportNotice({ kind: "success", text: `Versión activa v${active?.number} copiada.` });
       } catch {
-        setExportNotice({ kind: "error", text: `No se pudo copiar. Abra v${active?.number} en el historial para seleccionar y copiar manualmente la versión guardada.` });
+        setExportNotice({ kind: "error", text: `No se pudo copiar. Abre v${active?.number} en el historial para seleccionar y copiar manualmente la versión guardada.` });
       } finally {
         setIsCopying(false);
       }
@@ -125,7 +125,7 @@ export function PromptWorkspaceView({ projectId, projectName, baseText, versions
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       setExportNotice({ kind: "success", text: `Descarga de la versión activa v${active?.number} iniciada.` });
     } catch {
-      setExportNotice({ kind: "error", text: "No se pudo iniciar la descarga. Inténtelo de nuevo." });
+      setExportNotice({ kind: "error", text: "No se pudo iniciar la descarga. Inténtalo de nuevo." });
     }
   }
 
@@ -285,7 +285,7 @@ export function PromptWorkspaceView({ projectId, projectName, baseText, versions
       >
         <h2 id="export-warning-title">Quedan datos por completar</h2>
         <p id="export-warning-description">
-          La versión activa contiene {findDataMarkers(activeContent).length} marcador(es) [DATO: …]. Puede completar el texto y guardarlo como una versión nueva, o continuar con la salida incompleta.
+          La versión activa contiene {findDataMarkers(activeContent).length} marcador(es) [DATO: …]. Puedes completar el texto y guardarlo como una versión nueva, o continuar con la salida incompleta.
         </p>
         <div className={styles.actions}>
           <button
@@ -294,7 +294,7 @@ export function PromptWorkspaceView({ projectId, projectName, baseText, versions
             onClick={() => {
               editAfterDialogRef.current = true;
               setPendingExport(null);
-              setExportNotice({ kind: "success", text: "Edite el texto y guárdelo como una versión nueva antes de copiarlo o descargarlo." });
+              setExportNotice({ kind: "success", text: "Edita el texto y guárdalo como una versión nueva antes de copiarlo o descargarlo." });
             }}
           >
             Ir a completar

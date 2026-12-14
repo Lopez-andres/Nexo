@@ -4,6 +4,8 @@
 **Especificación:** `SPEC-PROMPT-004`
 **Entorno manual:** proyecto ficticio `NEXT-001 export test` en localhost; se creó v1 con `[DATO: ciudad]`.
 
+**Revisión:** Claude aceptó técnicamente SPEC-PROMPT-004 tras revisar NEXT-001 (2026-12-14). La aceptación del comportamiento se basó en captura/interceptación del portapapeles y descarga del navegador; no se inspeccionó el portapapeles del sistema ni el archivo guardado en disco.
+
 ## Evidencia por criterio
 
 | Criterio | Estado | Evidencia y límite |

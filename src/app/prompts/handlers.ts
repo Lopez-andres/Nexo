@@ -33,7 +33,7 @@ export const SAVE_FAILURE_MESSAGE =
 export const NOT_FOUND_MESSAGE =
   "El proyecto o la versión ya no existe. Copia tu texto antes de salir de esta pantalla.";
 export const VERSION_CONFLICT_MESSAGE =
-  "La versión activa cambió desde que abrió este proyecto. Recargue la página para revisar la versión actual y vuelva a guardar sus cambios.";
+  "La versión activa cambió desde que abriste este proyecto. Copia el texto de tu editor antes de recargar la página para no perderlo. Después revisa la versión actual y vuelve a aplicar tus cambios.";
 
 const isBlank = (value: unknown) => typeof value !== "string" || value.trim().length === 0;
 

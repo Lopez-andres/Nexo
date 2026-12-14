@@ -106,6 +106,7 @@ describe("Acciones del creador de prompts (SPEC-PROMPT-002)", () => {
     });
 
     expect(staleSave).toEqual({ ok: false, kind: "failure", message: VERSION_CONFLICT_MESSAGE });
+    expect(VERSION_CONFLICT_MESSAGE).toContain("Copia el texto de tu editor antes de recargar");
     expect(await service.listVersions(created.data.projectId)).toHaveLength(2);
   });
 
