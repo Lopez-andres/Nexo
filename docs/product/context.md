@@ -18,10 +18,10 @@ Conservar y convertir en una aplicación independiente los flujos validados del 
 
 - Creador de prompts.
 - Creador de Agent Skills.
-- Creador de informes.
 
 ### Decisiones de alcance
 
+- Creador de informes: excluido por decisión de Andrés (2026-12-10).
 - Balance financiero: excluido por decisión de Andrés, aunque aparece en la versión HTML activa.
 - Repaso activo: existió en versiones anteriores; su recuperación queda pendiente de decisión.
 

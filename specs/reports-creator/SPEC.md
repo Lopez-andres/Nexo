@@ -1,6 +1,6 @@
 # SPEC-REPORT-001: Creador de informes
 
-**Estado:** propuesta
+**Estado:** superseded (decisión de Andrés, 2026-12-10: Informes sale del producto)
 **Prioridad:** media
 **Versión:** 0.1
 
