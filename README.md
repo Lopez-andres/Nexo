@@ -16,12 +16,12 @@ de Claude. Las funcionalidades se construyen a partir de especificaciones aproba
   HTTP simuladas; la validación final con API key real y la revisión visual completa siguen pendientes.
 - Borrador guiado ([SPEC-PROMPT-003](specs/prompt-creator/SPEC-PROMPT-003.md)): decisiones
   persistidas y generación determinista de versiones.
-- Copiar y descargar ([SPEC-PROMPT-004](specs/prompt-creator/SPEC-PROMPT-004.md)): construido
-  en `codex/next-001`; aceptación técnica y revisión completa del archivo descargado pendientes.
+- Copiar y descargar ([SPEC-PROMPT-004](specs/prompt-creator/SPEC-PROMPT-004.md)): implementado y aceptado técnicamente en la revisión de NEXT-001.
+- Diagnóstico, técnicas, variantes y ajuste libre
+  ([SPEC-PROMPT-005](specs/prompt-creator/SPEC-PROMPT-005.md)): implementados con el proveedor Anthropic configurado; solo se guarda una versión tras confirmación explícita. La aceptación con proveedor real y revisión técnica de Claude están pendientes.
 
-Todavía no hay reescritura, autenticación, conexiones de proveedor por usuario ni módulo de Skills.
-Las propuestas de reescritura/evaluación están en [`SPEC-PROMPT-005`](specs/prompt-creator/SPEC-PROMPT-005.md)
-y [`SPEC-EVAL-001`](specs/evaluation/SPEC-EVAL-001.md). Informes fue retirado del producto y
+Todavía no hay autenticación, conexiones de proveedor por usuario ni módulo de Skills.
+La evaluación y comparación de versiones siguen descritas en [`SPEC-EVAL-001`](specs/evaluation/SPEC-EVAL-001.md). Informes fue retirado del producto y
 `SPEC-REPORT-001` está `superseded`.
 
 Base técnica según [ADR-002](docs/architecture/ADR-002-initial-stack.md): TypeScript, Next.js,
@@ -54,8 +54,8 @@ Las variables se documentan en [`.env.example`](.env.example).
 |---|---|---|
 | `DATABASE_URL` | Base de datos de desarrollo o producción. | Para persistencia y migraciones. La aplicación inicia sin ella. |
 | `TEST_DATABASE_URL` | Base exclusiva de pruebas de integración. Su nombre debe terminar en `_test` porque las pruebas borran su contenido. | Solo para `npm run test:integration`. |
-| `ANTHROPIC_API_KEY` | Credencial de Anthropic API para analizar prompts. Solo servidor. | Para `Analizar prompt`. |
-| `ANTHROPIC_MODEL` | Identificador del modelo que usará el adaptador. Solo servidor. | Para `Analizar prompt`. |
+| `ANTHROPIC_API_KEY` | Credencial de Anthropic API para analizar y mejorar prompts. Solo servidor. | Para acciones de IA. |
+| `ANTHROPIC_MODEL` | Identificador del modelo que usará el adaptador. Solo servidor. | Para acciones de IA. |
 | `ANTHROPIC_BASE_URL` | URL opcional para un proxy o servidor de pruebas. | No. |
 
 Reglas:

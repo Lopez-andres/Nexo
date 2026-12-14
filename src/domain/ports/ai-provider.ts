@@ -1,10 +1,9 @@
 /**
- * Puerto del proveedor de IA (contrato PROVISIONAL).
+ * Puerto del proveedor de IA, independiente del SDK concreto.
  *
- * Representa a cualquier proveedor sin importar su SDK. No hay ninguna
- * implementación en esta fase: el proveedor inicial y el contrato definitivo
- * de análisis se decidirán antes de implementar funciones con IA
- * (ver riesgos de SPEC-FOUNDATION-001).
+ * Las implementaciones concretas viven en infraestructura. Anthropic es el
+ * primer adaptador para las operaciones de mejora de SPEC-PROMPT-005; el
+ * analizador estructurado mantiene su propio puerto especializado.
  */
 
 export const AI_PROVIDER_TYPES = ["anthropic", "openai", "google"] as const;

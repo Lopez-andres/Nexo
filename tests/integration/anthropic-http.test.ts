@@ -1,5 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { AnthropicPromptAnalyzer } from "@/infrastructure/ai/anthropic-prompt-analyzer";
 import { parsePromptAnalysisResult } from "@/domain/prompt-analysis";
 import { startFakeAnthropicServer, type FakeScenario } from "../support/fake-anthropic-server";
@@ -11,11 +11,14 @@ import { PrismaPromptProjectRepository } from "@/infrastructure/persistence/pris
 import { PrismaPromptAnalysisRepository } from "@/infrastructure/persistence/prisma-prompt-analysis-repository";
 import { requireTestDatabaseUrl } from "@/config/env";
 import { randomUUID } from "node:crypto";
+import { AnthropicAiProvider } from "@/infrastructure/ai/anthropic-ai-provider";
+import { PromptImprovementService } from "@/application/prompt-improvement-service";
 
 describe("Anthropic Messages HTTP simulado", () => {
   let server: Awaited<ReturnType<typeof startFakeAnthropicServer>>;
   beforeAll(async () => { server = await startFakeAnthropicServer(); });
   afterAll(async () => server.close());
+  afterEach(() => { server.setScenario("valid"); server.setResponsePayload(null); });
   const analyzer = () => new AnthropicPromptAnalyzer(new Anthropic({ apiKey: "test-only-fake-key", baseURL: server.baseURL, timeout: 150, maxRetries: 0, logLevel: "off" }), "test-model");
   it("NEXO-AI-002 y T5: SDK realiza petición con credencial configurada y respuesta válida", async () => {
     const output = await analyzer().analyze({ promptText: "ejemplo no sensible" });
@@ -65,6 +68,41 @@ describe("Anthropic Messages HTTP simulado", () => {
       expect(await analyses.findLatestByProject(project.id)).toBeNull();
       expect(await projects.listVersions(project.id)).toEqual([initialVersion]);
       expect(JSON.stringify(log.mock.calls)).not.toContain("ejemplo no sensible");
+    } finally { log.mockRestore(); }
+  });
+
+  it("NEXO-PROMPT-501–506 y 511: el adaptador HTTP falso valida las cuatro operaciones sin persistir resultados", async () => {
+    const projects = new InMemoryPromptProjectRepository();
+    const { project, initialVersion } = await projects.createProjectWithInitialVersion({ ownerId: "owner", name: "prueba", baseText: "Redacta una guía para principiantes." });
+    const provider = () => new AnthropicAiProvider(new Anthropic({ apiKey: "test-only-fake-key", baseURL: server.baseURL, timeout: 150, maxRetries: 0, logLevel: "off" }), "test-model");
+    const service = new PromptImprovementService(projects, provider);
+    server.setResponsePayload({ findings: [{ severity: "medium", evidence: "principiantes", issue: "No define conocimientos previos", suggestion: "Explicita los conocimientos." }] });
+    expect((await service.diagnose(project.id)).data).toHaveLength(1);
+    server.setResponsePayload({ techniques: [{ id: "contexto", name: "Contexto", purpose: "Aclarar", instruction: "Define conocimientos previos." }] });
+    const techniques = (await service.recommendTechniques(project.id)).data;
+    server.setResponsePayload({ content: "Redacta una guía introductoria estructurada.", changeSummary: "Aclara audiencia y estructura." });
+    expect((await service.applyTechniques(project.id, techniques)).data).toMatchObject({ content: expect.stringContaining("introductoria") });
+    server.setResponsePayload({ variants: [{ id: "a", approach: "Breve", content: "Guía breve." }, { id: "b", approach: "Paso a paso", content: "Guía por pasos." }] });
+    expect((await service.generateVariants(project.id, 2)).data).toHaveLength(2);
+    server.setResponsePayload({ content: "Guía para principiantes con ejemplos.", changeSummary: "Añade ejemplos." });
+    expect((await service.adjust(project.id, "Añade ejemplos")).data).toMatchObject({ content: expect.stringContaining("ejemplos") });
+    expect(await projects.listVersions(project.id)).toEqual([initialVersion]);
+    expect(server.getMetadata()).toMatchObject({ authorizationMatches: true });
+  });
+
+  it.each([["invalid-json", null], ["429", "unavailable"]] as const)("NEXO-PROMPT-509: respuesta %s no agrega versiones ni registra el prompt", async (scenario, expectedKind) => {
+    const projects = new InMemoryPromptProjectRepository();
+    const source = "dato de prueba no sensible";
+    const { project, initialVersion } = await projects.createProjectWithInitialVersion({ ownerId: "owner", name: "prueba", baseText: source });
+    const service = new PromptImprovementService(projects, () => new AnthropicAiProvider(new Anthropic({ apiKey: "test-only-fake-key", baseURL: server.baseURL, timeout: 150, maxRetries: 0, logLevel: "off" }), "test-model"));
+    server.setScenario(scenario);
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      if (expectedKind === "unavailable") await expect(service.diagnose(project.id)).rejects.toMatchObject({ retryable: true });
+      else await expect(service.diagnose(project.id)).rejects.toThrow();
+      expect(await projects.listVersions(project.id)).toEqual([initialVersion]);
+      expect(JSON.stringify(log.mock.calls)).not.toContain(source);
+      expect(JSON.stringify(log.mock.calls)).not.toContain("test-only-fake-key");
     } finally { log.mockRestore(); }
   });
 });

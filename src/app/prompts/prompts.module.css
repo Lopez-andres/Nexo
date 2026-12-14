@@ -406,6 +406,68 @@
   overflow-wrap: anywhere;
 }
 
+.improvementResults,
+.improvementControl {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.improvementResults h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.improvementResults p {
+  overflow-wrap: anywhere;
+}
+
+.improvementResults blockquote {
+  margin: 8px 0;
+  padding: 8px 12px;
+  border-left: 3px solid var(--color-accent);
+  background: var(--color-bg);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.improvementOptions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+
+.improvementOptions label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.improvementOptions input {
+  margin-top: 4px;
+}
+
+.improvementControl label,
+.improvementResults > label {
+  font-weight: 600;
+}
+
+.improvementControl select {
+  width: fit-content;
+  min-height: 44px;
+  padding: 8px 12px;
+  font: inherit;
+  color: inherit;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+
 .options {
   list-style: none;
   margin: 8px 0 0;

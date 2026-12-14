@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, useTransition, type FormEvent } from "reac
 import { saveVersionAction } from "../actions";
 import { AnalysisPanel, type AnalysisView } from "./analysis-panel";
 import { DraftPanel, type DraftPanelView } from "./draft-panel";
+import { ImprovementPanel } from "./improvement-panel";
 import { SAVE_FAILURE_MESSAGE, validateVersionContent } from "../handlers";
 import { createMarkdownDownload, findDataMarkers } from "../export";
 import styles from "../prompts.module.css";
@@ -271,6 +272,7 @@ export function PromptWorkspaceView({ projectId, projectName, baseText, versions
         analysis={analysis}
       />
       <DraftPanel projectId={projectId} workspace={draftWorkspace} />
+      <ImprovementPanel projectId={projectId} activeVersionNumber={active?.number ?? 0} hasUnsavedChanges={hasChanges} />
 
       <dialog
         ref={dialogRef}

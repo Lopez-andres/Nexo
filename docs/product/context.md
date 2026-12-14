@@ -1,6 +1,6 @@
 # Contexto del producto Nexo
 
-**Estado:** Contexto de producto vigente; specs futuras aún en propuesta
+**Estado:** Contexto de producto vigente; actualizado con la implementación de SPEC-PROMPT-005
 **Fuente:** artefacto recuperado de Claude, versiones HTML locales, `artifact.json`, README y nota `wiki/herramientas/nexo.md` del Vault.
 **Última revisión:** 2026-12-14
 
@@ -21,9 +21,9 @@ Conservar y convertir en una aplicación independiente los flujos validados del 
 
 ### Estado de entrega
 
-- Creador de prompts: proyecto/versiones persistentes, análisis estructurado y borrador guiado implementados. Copiar y descargar la versión activa está construido en `codex/next-001`; la aceptación técnica final de SPEC-PROMPT-004 sigue pendiente.
+- Creador de prompts: proyecto/versiones persistentes, análisis estructurado, borrador guiado, copiar/descargar y mejora asistida implementados. SPEC-PROMPT-004 recibió aceptación técnica en la revisión de NEXT-001. SPEC-PROMPT-005 espera revisión técnica de Claude y aceptación con proveedor real.
 - Creador de Agent Skills: incluido en el alcance, aún no implementado. Su SPEC-SKILL-001 está en `propuesta` y requiere decisiones de formato, persistencia y límites.
-- Técnicas, diagnóstico, variantes y ajuste libre: alcance futuro descrito como propuesta en SPEC-PROMPT-005.
+- Técnicas, diagnóstico, variantes y ajuste libre: construidos según SPEC-PROMPT-005. El servidor falso y el navegador local verifican los flujos; no se ha realizado una llamada a proveedor real.
 - Evaluación y comparación de versiones: etapa futura descrita como propuesta en SPEC-EVAL-001.
 - Conexiones de proveedores por usuario: sin decisión; ADR-006 es un borrador de alternativas.
 
@@ -35,6 +35,7 @@ Conservar y convertir en una aplicación independiente los flujos validados del 
 
 - La aplicación todavía no tiene autenticación ni autorización por propietario; usa un usuario local provisional y no debe exponerse públicamente.
 - La integración Anthropic tiene pruebas HTTP simuladas y persistencia verificada; falta aceptación con proveedor real y revisión visual completa.
+- La mejora de prompts usa el puerto existente, mantiene diagnósticos y propuestas fuera de la base de datos y crea una única versión guiada al confirmar.
 
 ## Principios de producto
 
