@@ -1,0 +1,65 @@
+import Anthropic from "@anthropic-ai/sdk";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { AnthropicPromptAnalyzer } from "@/infrastructure/ai/anthropic-prompt-analyzer";
+import { parsePromptAnalysisResult } from "@/domain/prompt-analysis";
+import { startFakeAnthropicServer, type FakeScenario } from "../support/fake-anthropic-server";
+import { PromptAnalysisService } from "@/application/prompt-analysis-service";
+import { InMemoryPromptProjectRepository } from "@/infrastructure/persistence/in-memory-prompt-project-repository";
+import { InMemoryPromptAnalysisRepository } from "@/infrastructure/persistence/in-memory-prompt-analysis-repository";
+import { createPrismaClient } from "@/infrastructure/persistence/prisma-client";
+import { PrismaPromptProjectRepository } from "@/infrastructure/persistence/prisma-prompt-project-repository";
+import { PrismaPromptAnalysisRepository } from "@/infrastructure/persistence/prisma-prompt-analysis-repository";
+import { requireTestDatabaseUrl } from "@/config/env";
+import { randomUUID } from "node:crypto";
+
+describe("Anthropic Messages HTTP simulado", () => {
+  let server: Awaited<ReturnType<typeof startFakeAnthropicServer>>;
+  beforeAll(async () => { server = await startFakeAnthropicServer(); });
+  afterAll(async () => server.close());
+  const analyzer = () => new AnthropicPromptAnalyzer(new Anthropic({ apiKey: "test-only-fake-key", baseURL: server.baseURL, timeout: 150, maxRetries: 0, logLevel: "off" }), "test-model");
+  it("NEXO-AI-002 y T5: SDK realiza petición con credencial configurada y respuesta válida", async () => {
+    const output = await analyzer().analyze({ promptText: "ejemplo no sensible" });
+    expect(parsePromptAnalysisResult(output.payload).sections).toHaveLength(7);
+    expect(server.getMetadata().authorizationMatches).toBe(true);
+  });
+  it("NEXO-AI-002 y 009: persiste respuesta HTTP en PostgreSQL y la recupera con su versión", async () => {
+    server.setScenario("valid");
+    const prisma = createPrismaClient(requireTestDatabaseUrl());
+    try {
+      const user = await prisma.user.create({ data: { email: `${randomUUID()}@example.com` } });
+      const projects = new PrismaPromptProjectRepository(prisma);
+      const analyses = new PrismaPromptAnalysisRepository(prisma);
+      const { project, initialVersion } = await projects.createProjectWithInitialVersion({ ownerId: user.id, name: "prueba", baseText: "ejemplo no sensible" });
+      const service = new PromptAnalysisService(projects, analyses, analyzer);
+      const result = await service.analyzeActiveVersion(project.id);
+      expect(result.sourceVersionId).toBe(initialVersion.id);
+      expect(await analyses.findLatestByProject(project.id)).toEqual(result);
+      expect(result.sections.map((s) => s.key)).toEqual(["role", "task", "audience", "context", "tone", "format", "examples"]);
+    } finally { await prisma.$disconnect(); }
+  });
+  it.each([["invalid-json", "invalid_response"], ["401", "configuration"], ["429", "unavailable"], ["500", "unavailable"], ["timeout", "unavailable"]] as const)("NEXO-AI-006 y 007: %s normaliza como %s", async (scenario: FakeScenario, kind) => {
+    server.setScenario(scenario);
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try { await expect(analyzer().analyze({ promptText: "ejemplo no sensible" })).rejects.toMatchObject({ kind }); expect(JSON.stringify(log.mock.calls)).not.toContain("test-only-fake-key"); expect(JSON.stringify(log.mock.calls)).not.toContain("ejemplo no sensible"); }
+    finally { log.mockRestore(); }
+  });
+  it("NEXO-AI-006: un esquema incorrecto no supera el validador", async () => {
+    server.setScenario("invalid-schema");
+    const output = await analyzer().analyze({ promptText: "ejemplo no sensible" });
+    expect(() => parsePromptAnalysisResult(output.payload)).toThrow();
+  });
+  it.each(["invalid-json", "invalid-schema", "401", "429", "500", "timeout"] as const)("NEXO-AI-006 y 007: %s no persiste análisis y conserva la versión", async (scenario) => {
+    server.setScenario(scenario);
+    const projects = new InMemoryPromptProjectRepository();
+    const analyses = new InMemoryPromptAnalysisRepository();
+    const { project, initialVersion } = await projects.createProjectWithInitialVersion({ ownerId: "owner", name: "prueba", baseText: "ejemplo no sensible" });
+    const service = new PromptAnalysisService(projects, analyses, analyzer);
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await expect(service.analyzeActiveVersion(project.id)).rejects.toThrow();
+      expect(await analyses.findLatestByProject(project.id)).toBeNull();
+      expect(await projects.listVersions(project.id)).toEqual([initialVersion]);
+      expect(JSON.stringify(log.mock.calls)).not.toContain("ejemplo no sensible");
+    } finally { log.mockRestore(); }
+  });
+});
