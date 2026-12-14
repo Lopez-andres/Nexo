@@ -6,6 +6,7 @@ import { PromptProjectService } from "@/application/prompt-project-service";
 import {
   PromptProjectNotFoundError,
   PromptVersionNotFoundError,
+  PromptVersionConflictError,
   ValidationError,
 } from "@/domain/errors";
 import { InMemoryPromptProjectRepository } from "@/infrastructure/persistence/in-memory-prompt-project-repository";
@@ -60,6 +61,19 @@ describe("PromptProjectService", () => {
     expect((await service.listVersions(project.id)).map((v) => v.content)).toEqual([
       "Contenido v1",
       "Contenido v1 editado",
+    ]);
+  });
+
+  it("rechaza guardar desde una versión que ya no está activa", async () => {
+    const project = await service.createProjectWithInitialVersion({ ownerId, name: "P", baseText: "Original" });
+    await service.saveNewVersion(project.project.id, 1, "Edición nueva");
+
+    await expect(service.saveNewVersion(project.project.id, 1, "Edición obsoleta")).rejects.toBeInstanceOf(
+      PromptVersionConflictError,
+    );
+    expect((await service.listVersions(project.project.id)).map((version) => version.content)).toEqual([
+      "Original",
+      "Edición nueva",
     ]);
   });
 

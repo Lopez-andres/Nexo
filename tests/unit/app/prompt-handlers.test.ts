@@ -7,6 +7,7 @@ import {
   handleCreateProject,
   handleSaveVersion,
   SAVE_FAILURE_MESSAGE,
+  VERSION_CONFLICT_MESSAGE,
   validateProjectFields,
   type FieldName,
   type PromptActionDependencies,
@@ -91,6 +92,21 @@ describe("Acciones del creador de prompts (SPEC-PROMPT-002)", () => {
     ]);
     expect(workspace.activeVersion?.number).toBe(2);
     expect(workspace.project.baseText).toBe("Original");
+  });
+
+  it("informa que hay que recargar si el usuario guarda desde una versión obsoleta", async () => {
+    const created = await handleCreateProject(deps, { name: "P", baseText: "Original" });
+    if (!created.ok) throw new Error("creación fallida");
+    await handleSaveVersion(deps, { projectId: created.data.projectId, fromVersionNumber: 1, content: "Actual" });
+
+    const staleSave = await handleSaveVersion(deps, {
+      projectId: created.data.projectId,
+      fromVersionNumber: 1,
+      content: "Obsoleta",
+    });
+
+    expect(staleSave).toEqual({ ok: false, kind: "failure", message: VERSION_CONFLICT_MESSAGE });
+    expect(await service.listVersions(created.data.projectId)).toHaveLength(2);
   });
 
   it("rechaza guardar contenido vacío sin crear versión", async () => {

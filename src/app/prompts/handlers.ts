@@ -1,6 +1,7 @@
 import type { PromptProjectService } from "@/application/prompt-project-service";
 import {
   PromptProjectNotFoundError,
+  PromptVersionConflictError,
   PromptVersionNotFoundError,
   ValidationError,
 } from "@/domain/errors";
@@ -31,6 +32,8 @@ export const SAVE_FAILURE_MESSAGE =
   "No se pudo guardar. Tu texto sigue en esta pantalla: revisa la conexión e inténtalo de nuevo.";
 export const NOT_FOUND_MESSAGE =
   "El proyecto o la versión ya no existe. Copia tu texto antes de salir de esta pantalla.";
+export const VERSION_CONFLICT_MESSAGE =
+  "La versión activa cambió desde que abrió este proyecto. Recargue la página para revisar la versión actual y vuelva a guardar sus cambios.";
 
 const isBlank = (value: unknown) => typeof value !== "string" || value.trim().length === 0;
 
@@ -53,6 +56,9 @@ function toFailure(error: unknown, operation: string): ActionResult<never> {
   }
   if (error instanceof PromptProjectNotFoundError || error instanceof PromptVersionNotFoundError) {
     return { ok: false, kind: "not_found", message: NOT_FOUND_MESSAGE };
+  }
+  if (error instanceof PromptVersionConflictError) {
+    return { ok: false, kind: "failure", message: VERSION_CONFLICT_MESSAGE };
   }
   // Solo el tipo de error: los mensajes de los drivers pueden contener datos de conexión.
   const kind = error instanceof Error ? error.name : "unknown";

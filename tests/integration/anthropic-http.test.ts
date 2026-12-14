@@ -22,7 +22,7 @@ describe("Anthropic Messages HTTP simulado", () => {
     expect(parsePromptAnalysisResult(output.payload).sections).toHaveLength(7);
     expect(server.getMetadata().authorizationMatches).toBe(true);
   });
-  it("NEXO-AI-002 y 009: persiste respuesta HTTP en PostgreSQL y la recupera con su versión", async () => {
+  it("NEXO-AI-002 y 009: persiste la respuesta HTTP y la recupera desde otra conexión", async () => {
     server.setScenario("valid");
     const prisma = createPrismaClient(requireTestDatabaseUrl());
     try {
@@ -33,8 +33,13 @@ describe("Anthropic Messages HTTP simulado", () => {
       const service = new PromptAnalysisService(projects, analyses, analyzer);
       const result = await service.analyzeActiveVersion(project.id);
       expect(result.sourceVersionId).toBe(initialVersion.id);
-      expect(await analyses.findLatestByProject(project.id)).toEqual(result);
       expect(result.sections.map((s) => s.key)).toEqual(["role", "task", "audience", "context", "tone", "format", "examples"]);
+      const reloaded = createPrismaClient(requireTestDatabaseUrl());
+      try {
+        const recovered = await new PrismaPromptAnalysisRepository(reloaded).findLatestByProject(project.id);
+        expect(recovered).toEqual(result);
+        expect(recovered?.sourceVersionId).toBe(initialVersion.id);
+      } finally { await reloaded.$disconnect(); }
     } finally { await prisma.$disconnect(); }
   });
   it.each([["invalid-json", "invalid_response"], ["401", "configuration"], ["429", "unavailable"], ["500", "unavailable"], ["timeout", "unavailable"]] as const)("NEXO-AI-006 y 007: %s normaliza como %s", async (scenario: FakeScenario, kind) => {
