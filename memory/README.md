@@ -14,3 +14,4 @@ Esta carpeta conserva contexto de trabajo que ayuda a Claude Code y Codex a no r
 - `glossary.md`: términos propios de Nexo.
 - `decisions-summary.md`: resumen enlazado de ADR aprobados.
 - `open-questions.md`: preguntas que requieren decisión de Andrés.
+- `current-state.md`: resumen operativo del estado confirmado; consultar `docs/` y `specs/` antes de usarlo como requisito.

@@ -1,8 +1,8 @@
 # Contexto del producto Nexo
 
-**Estado:** Borrador de trabajo
+**Estado:** Contexto de producto vigente; specs futuras aún en propuesta
 **Fuente:** artefacto recuperado de Claude, versiones HTML locales, `artifact.json`, README y nota `wiki/herramientas/nexo.md` del Vault.
-**Última revisión:** 2026-11-14
+**Última revisión:** 2026-12-14
 
 ## Problema
 
@@ -19,11 +19,22 @@ Conservar y convertir en una aplicación independiente los flujos validados del 
 - Creador de prompts.
 - Creador de Agent Skills.
 
+### Estado de entrega
+
+- Creador de prompts: proyecto/versiones persistentes, análisis estructurado y borrador guiado implementados. Copiar y descargar la versión activa está construido en `codex/next-001`; la aceptación técnica final de SPEC-PROMPT-004 sigue pendiente.
+- Creador de Agent Skills: incluido en el alcance, aún no implementado. Su SPEC-SKILL-001 está en `propuesta` y requiere decisiones de formato, persistencia y límites.
+- Técnicas, diagnóstico, variantes y ajuste libre: alcance futuro descrito como propuesta en SPEC-PROMPT-005.
+- Evaluación y comparación de versiones: etapa futura descrita como propuesta en SPEC-EVAL-001.
+- Conexiones de proveedores por usuario: sin decisión; ADR-006 es un borrador de alternativas.
+
 ### Decisiones de alcance
 
 - Creador de informes: excluido por decisión de Andrés (2026-12-10).
 - Balance financiero: excluido por decisión de Andrés, aunque aparece en la versión HTML activa.
 - Repaso activo: existió en versiones anteriores; su recuperación queda pendiente de decisión.
+
+- La aplicación todavía no tiene autenticación ni autorización por propietario; usa un usuario local provisional y no debe exponerse públicamente.
+- La integración Anthropic tiene pruebas HTTP simuladas y persistencia verificada; falta aceptación con proveedor real y revisión visual completa.
 
 ## Principios de producto
 
@@ -51,3 +62,4 @@ Conservar y convertir en una aplicación independiente los flujos validados del 
 
 - [Lógica de negocio reconstruida](business-logic.md)
 - [Matriz de funcionalidades recuperadas](../audit/feature-matrix.md)
+- [Auditoría de cobertura del repositorio de diciembre de 2026](../audit/repo-audit-2026-12.md)
