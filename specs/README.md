@@ -19,6 +19,6 @@ Las especificaciones son el contrato que Codex implementa bajo la dirección té
 - [Creador de prompts: copiar y descargar una versión](prompt-creator/SPEC-PROMPT-004.md)
 - [Creador de prompts: diagnóstico, técnicas, variantes y ajuste](prompt-creator/SPEC-PROMPT-005.md) (`implementada`; pendiente revisión técnica y proveedor real)
 - [Casos de prueba y comparación de versiones](evaluation/SPEC-EVAL-001.md) (`propuesta`)
-- [Creador de Agent Skills](skills-creator/SPEC.md) (`aprobada`, construcción pendiente)
+- [Creador de Agent Skills](skills-creator/SPEC.md) (`aprobada`, implementada; pendiente aceptación)
 - [Creador de informes](reports-creator/SPEC.md) (`superseded`)
 - [Plantilla de especificación](_template.md)

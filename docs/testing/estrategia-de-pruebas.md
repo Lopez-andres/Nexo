@@ -45,7 +45,11 @@ Requieren Docker con PostgreSQL (`docker compose up -d`) y Google Chrome instala
 - Cada prueba cambia la respuesta de la IA con `POST /__control` del servidor falso.
 - Los fallos dejan captura y traza en `test-results/` (no se versiona); `npx playwright show-trace <archivo>` las abre.
 
-Cubre: crear proyecto y validación, guardar versiones, recarga, conflicto entre pestañas, copiar y descargar con `[DATO]` (incluido el archivo descargado y el portapapeles real), análisis, error del proveedor, diagnóstico con JSON en bloque de código, ajuste libre con confirmación y respuesta truncada.
+Cubre en prompts: crear proyecto y validación, guardar versiones, recarga, conflicto entre pestañas, copiar y descargar con `[DATO]` (incluido el archivo descargado y el portapapeles real), análisis, error del proveedor, diagnóstico con JSON en bloque de código, ajuste libre con confirmación y respuesta truncada.
+
+Cubre en skills (`tests/e2e/skills.spec.ts`): enlace desde la portada, análisis con estados y preguntas, omitir secciones, vista previa exacta, validación de nombre y descripción, descripciones alternativas, rutas por destino, archivo descargado idéntico a la vista previa, error del proveedor y aviso al salir con cambios sin descargar.
+
+Si `next dev` recarga la página en mitad de una prueba (por ejemplo, al editar `src/` mientras corren), las pruebas fallan por tiempo de espera; vuelve a ejecutarlas sin tocar archivos.
 
 ## SonarQube local
 
@@ -73,3 +77,4 @@ La configuración está en `sonar-project.properties`.
 - **Interfaz sin cubrir:** el borrador guiado (`SPEC-PROMPT-003`), técnicas y variantes completas, accesibilidad automática (axe) y vista móvil.
 - **Proveedor real:** la aceptación de `SPEC-AI-001` y `SPEC-PROMPT-005` necesita una API key local en `.env`.
 - **CI:** ejecutar typecheck, pruebas, cobertura y build en cada pull request.
+- **Cobertura de interfaz en SonarQube:** los componentes de `src/app` se prueban con Playwright, que no aporta a la cobertura de Vitest; por eso el quality gate de código nuevo puede quedar por debajo del 80 %. Hay que decidir si se excluyen de la cobertura o se mide la de Playwright.
