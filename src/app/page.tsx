@@ -5,8 +5,8 @@ import styles from "./page.module.css";
 
 /**
  * Pantalla de entrada (NEXO-PROMPT-201): indica que el primer paso es crear
- * un proyecto de prompt y qué dato hay que preparar. No presenta como
- * disponibles los módulos que aún no existen.
+ * un proyecto de prompt y qué dato hay que preparar, y enlaza el creador de
+ * Agent Skills (SPEC-SKILL-001).
  */
 export default function HomePage() {
   return (
@@ -52,15 +52,18 @@ export default function HomePage() {
           </p>
         </section>
 
-        <section className={styles.later} aria-labelledby="later-title">
-          <h2 id="later-title">Más adelante</h2>
-          <p className={styles.laterNote}>Estos módulos todavía no están disponibles.</p>
-          <ul>
-            <li>
-              <strong>Creador de Agent Skills:</strong> convertir prompts validados en capacidades
-              reutilizables.
-            </li>
-          </ul>
+        <section className={styles.module} aria-labelledby="skills-title">
+          <div className={styles.moduleHeader}>
+            <span className={styles.badge}>Segundo módulo</span>
+          </div>
+          <h2 id="skills-title">Creador de Agent Skills</h2>
+          <p>
+            Convierte una idea en un archivo SKILL.md para Claude Code, Codex, Gemini u otra
+            herramienta compatible. Nexo no guarda el borrador: lo descargas al terminar.
+          </p>
+          <Link href="/skills" className={styles.cta}>
+            Crear una skill
+          </Link>
         </section>
       </main>
     </div>

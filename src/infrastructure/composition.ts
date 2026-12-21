@@ -2,6 +2,7 @@ import { PromptAnalysisService } from "@/application/prompt-analysis-service";
 import { PromptProjectService } from "@/application/prompt-project-service";
 import { PromptDraftService } from "@/application/prompt-draft-service";
 import { PromptImprovementService } from "@/application/prompt-improvement-service";
+import { SkillCreatorService } from "@/application/skill-creator-service";
 import type { CurrentOwnerProvider } from "@/domain/ports/current-owner";
 
 import { createAnthropicPromptAnalyzer } from "./ai/anthropic-prompt-analyzer";
@@ -24,6 +25,11 @@ export function getPromptProjectService(): PromptProjectService {
 export function getPromptDraftService(): PromptDraftService {
   const prisma = getPrismaClient();
   return new PromptDraftService(new PrismaPromptProjectRepository(prisma), new PrismaPromptAnalysisRepository(prisma), new PrismaPromptDraftRepository(prisma));
+}
+
+/** Creador de skills: solo usa el proveedor de IA; no tiene persistencia (SPEC-SKILL-001). */
+export function getSkillCreatorService(): SkillCreatorService {
+  return new SkillCreatorService(() => createAnthropicAiProvider());
 }
 
 /** Operaciones transitorias de mejora; solo `confirm` escribe una versión. */

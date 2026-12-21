@@ -1,4 +1,5 @@
 import { DomainError } from "./errors";
+import { readProviderJson } from "./provider-json";
 
 export type FindingSeverity = "high" | "medium" | "low";
 export interface PromptFinding { readonly severity: FindingSeverity; readonly evidence: string; readonly issue: string; readonly suggestion: string }
@@ -101,19 +102,9 @@ export function parsePromptProposal(value: unknown): PromptProposal {
   return { content, changeSummary };
 }
 
-/** Quita un bloque ```json … ``` que envuelva toda la respuesta; si no lo hay, la devuelve igual. */
-function unwrapCodeFence(textValue: string): string {
-  const trimmed = textValue.trim();
-  if (!trimmed.startsWith("```") || !trimmed.endsWith("```") || trimmed.length < 6) return textValue;
-  const firstLineEnd = trimmed.indexOf("\n");
-  if (firstLineEnd < 0) return textValue;
-  const language = trimmed.slice(3, firstLineEnd).trim().toLowerCase();
-  if (language !== "" && language !== "json") return textValue;
-  return trimmed.slice(firstLineEnd + 1, -3);
-}
-
 /** Acepta JSON puro o envuelto en un bloque de código Markdown. */
 export function parseProviderJson(textValue: string): unknown {
-  try { return JSON.parse(unwrapCodeFence(textValue)) as unknown; }
-  catch { throw new InvalidPromptImprovementError("invalid_json"); }
+  const value = readProviderJson(textValue);
+  if (value === undefined) throw new InvalidPromptImprovementError("invalid_json");
+  return value;
 }

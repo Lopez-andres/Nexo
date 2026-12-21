@@ -10,8 +10,9 @@ import { PROJECT_ROOT } from "../../support/test-env";
  * la raíz de composición y nunca accede a Prisma directamente.
  * NEXO-AI-001: la presentación no importa SDKs de IA ni adaptadores; el
  * análisis llega por la acción de servidor y la raíz de composición. La única
- * acción de análisis es «Analizar prompt» del panel (SPEC-AI-001 sustituye la
- * restricción de NEXO-PROMPT-208).
+ * acción de análisis de prompts es «Analizar prompt» del panel (SPEC-AI-001
+ * sustituye la restricción de NEXO-PROMPT-208); el creador de skills tiene la
+ * suya, «Analizar idea» (SPEC-SKILL-001).
  */
 const APP_DIR = path.join(PROJECT_ROOT, "src", "app");
 
@@ -56,18 +57,25 @@ describe("Dependencias de la presentación (NEXO-PROMPT-209)", () => {
     }
   });
 
-  it("solo el panel de análisis ofrece analizar, y lo hace mediante la acción de servidor", () => {
+  it("solo el panel de análisis y el creador de skills ofrecen analizar, mediante acciones de servidor", () => {
     const offering = files.filter(([, file]) =>
       /<(button|Link|a)\b[^>]*>[^<]*(analiz|mejorar con|generar con)/i.test(readFileSync(file, "utf8")),
     );
-    expect(offering.map(([relative]) => relative)).toEqual(["src/app/prompts/[projectId]/analysis-panel.tsx"]);
-    const panel = readFileSync(offering[0]![1], "utf8");
+    expect(offering.map(([relative]) => relative).sort()).toEqual([
+      "src/app/prompts/[projectId]/analysis-panel.tsx",
+      "src/app/skills/skill-workspace.tsx",
+    ]);
+    const panel = readFileSync(path.join(APP_DIR, "prompts", "[projectId]", "analysis-panel.tsx"), "utf8");
     expect(panel).toContain('from "../analysis-actions"');
     expect(panel).toMatch(/^\s*["']use client["']/);
+    const workspace = readFileSync(path.join(APP_DIR, "skills", "skill-workspace.tsx"), "utf8");
+    expect(workspace).toContain('from "./actions"');
+    expect(workspace).toMatch(/^\s*["']use client["']/);
   });
 
   it("la acción de análisis se ejecuta en el servidor", () => {
-    const actions = readFileSync(path.join(APP_DIR, "prompts", "analysis-actions.ts"), "utf8");
-    expect(actions).toMatch(/^\s*["']use server["']/);
+    for (const file of [path.join(APP_DIR, "prompts", "analysis-actions.ts"), path.join(APP_DIR, "skills", "actions.ts")]) {
+      expect(readFileSync(file, "utf8")).toMatch(/^\s*["']use server["']/);
+    }
   });
 });
