@@ -1,6 +1,6 @@
 # SPEC-PROMPT-005: Diagnóstico, técnicas, variantes y ajuste libre
 
-**Estado:** implementada; pendiente revisión técnica de Claude y aceptación con proveedor real
+**Estado:** implementada; revisión técnica de Claude con correcciones (2026-12-21, `docs/audit/next-002-review.md`); pendiente aceptación con proveedor real
 **Prioridad:** alta
 **Versión:** 1.0
 **Última actualización:** 2026-12-14
