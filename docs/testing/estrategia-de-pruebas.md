@@ -8,9 +8,10 @@
 |---|---|---|---|
 | Unitarias | `tests/unit/` | Dominio, casos de uso, handlers, adaptadores con clientes simulados y reglas de arquitectura | `npm test` |
 | Integración | `tests/integration/` | PostgreSQL real (Docker), migraciones y el SDK de Anthropic contra un servidor HTTP falso | `npm run test:integration` |
+| Interfaz (E2E) | `tests/e2e/` | Recorridos reales en Chrome contra `next dev`, PostgreSQL de pruebas y el servidor Anthropic falso | `npm run test:e2e` |
 | Cobertura | `coverage/` (no se versiona) | Todas las pruebas con informe lcov y HTML | `npm run test:coverage` |
 | Calidad estática | SonarQube local | Bugs, vulnerabilidades, hotspots, smells, duplicación y cobertura | ver abajo |
-| Manual | `docs/audit/*-validation.md` | Recorridos de interfaz en navegador | — |
+| Manual | `docs/audit/*-validation.md` | Revisión visual y casos que aún no tienen prueba de interfaz | — |
 
 Cada prueba lleva en su nombre el criterio de aceptación que cubre (`NEXO-…`). El mapa completo está en `docs/audit/repo-audit-2026-12.md`.
 
@@ -35,6 +36,17 @@ Suben cuando se añadan pruebas de interfaz; no se bajan sin decisión explícit
 
 Así se prueba lo que suele romper con un modelo real sin usar una API key.
 
+## Pruebas de interfaz (Playwright)
+
+Requieren Docker con PostgreSQL (`docker compose up -d`) y Google Chrome instalado; no descargan navegadores.
+
+- `tests/e2e/global-setup.ts` borra y migra la base `*_test` y levanta el servidor Anthropic falso en `127.0.0.1:4010`.
+- `playwright.config.ts` arranca `next dev` en `localhost:3200` con esa base y credenciales ficticias.
+- Cada prueba cambia la respuesta de la IA con `POST /__control` del servidor falso.
+- Los fallos dejan captura y traza en `test-results/` (no se versiona); `npx playwright show-trace <archivo>` las abre.
+
+Cubre: crear proyecto y validación, guardar versiones, recarga, conflicto entre pestañas, copiar y descargar con `[DATO]` (incluido el archivo descargado y el portapapeles real), análisis, error del proveedor, diagnóstico con JSON en bloque de código, ajuste libre con confirmación y respuesta truncada.
+
 ## SonarQube local
 
 Requiere Docker. El servidor solo escucha en `127.0.0.1`.
@@ -58,6 +70,6 @@ La configuración está en `sonar-project.properties`.
 
 ## Pendiente
 
-- **Pruebas de interfaz:** los componentes cliente (`src/app/**/*.tsx`) solo tienen revisión manual. Propuesta: Playwright contra `npm run dev` con PostgreSQL de pruebas y el servidor Anthropic falso, empezando por crear proyecto, guardar versión, copiar/descargar con `[DATO]` y confirmar una mejora.
+- **Interfaz sin cubrir:** el borrador guiado (`SPEC-PROMPT-003`), técnicas y variantes completas, accesibilidad automática (axe) y vista móvil.
 - **Proveedor real:** la aceptación de `SPEC-AI-001` y `SPEC-PROMPT-005` necesita una API key local en `.env`.
 - **CI:** ejecutar typecheck, pruebas, cobertura y build en cada pull request.

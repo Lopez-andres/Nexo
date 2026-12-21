@@ -4,8 +4,25 @@ import { validAnalysisPayload } from "./analysis-fixtures";
 
 export type FakeScenario = "valid" | "invalid-json" | "invalid-schema" | "401" | "429" | "500" | "timeout";
 
+export interface FakeServerOptions {
+  /** Puerto fijo; por defecto uno libre. */
+  readonly port?: number;
+  /**
+   * Expone `POST /__control` para cambiar la respuesta desde otro proceso
+   * (pruebas de interfaz). Solo escucha en 127.0.0.1.
+   */
+  readonly controlEndpoint?: boolean;
+}
+
+export interface FakeControl {
+  readonly scenario?: FakeScenario;
+  readonly payload?: unknown;
+  readonly rawText?: string | null;
+  readonly stopReason?: string;
+}
+
 /** Simula únicamente el endpoint de Messages; no registra cuerpos ni credenciales. */
-export async function startFakeAnthropicServer(initial: FakeScenario = "valid") {
+export async function startFakeAnthropicServer(initial: FakeScenario = "valid", options: FakeServerOptions = {}) {
   let scenario = initial;
   let responsePayload: unknown | null = null;
   let authorizationMatches = false;
@@ -16,6 +33,19 @@ export async function startFakeAnthropicServer(initial: FakeScenario = "valid") 
   let lastRequest: { maxTokens?: number; hasOutputSchema: boolean } | null = null;
   const sockets = new Set<import("node:net").Socket>();
   const server: Server = createServer((req, res) => {
+    if (options.controlEndpoint && req.method === "POST" && req.url === "/__control") {
+      const body: Buffer[] = [];
+      req.on("data", (chunk: Buffer) => body.push(chunk));
+      req.on("end", () => {
+        const control = JSON.parse(Buffer.concat(body).toString("utf8") || "{}") as FakeControl;
+        scenario = control.scenario ?? "valid";
+        responsePayload = control.payload ?? null;
+        rawText = control.rawText ?? null;
+        stopReason = control.stopReason ?? "end_turn";
+        res.writeHead(204).end();
+      });
+      return;
+    }
     if (req.method !== "POST" || req.url !== "/v1/messages") { res.writeHead(404).end(); return; }
     requestCount++;
     authorizationMatches = req.headers.authorization === "Bearer test-only-fake-key";
@@ -41,7 +71,7 @@ export async function startFakeAnthropicServer(initial: FakeScenario = "valid") 
     }
   });
   server.on("connection", (socket) => { sockets.add(socket); socket.on("close", () => sockets.delete(socket)); });
-  await new Promise<void>((resolve, reject) => { server.once("error", reject); server.listen(0, "127.0.0.1", resolve); });
+  await new Promise<void>((resolve, reject) => { server.once("error", reject); server.listen(options.port ?? 0, "127.0.0.1", resolve); });
   const baseURL = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   return {
     baseURL,
