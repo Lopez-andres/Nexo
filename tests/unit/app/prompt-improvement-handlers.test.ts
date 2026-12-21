@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { handleImprovementAction } from "@/app/prompts/improvement-handlers";
 import type { PromptImprovementService } from "@/application/prompt-improvement-service";
-import { AiProviderError } from "@/domain/ports/ai-provider";
+import { AiOutputLimitError, AiProviderError } from "@/domain/ports/ai-provider";
 import { PromptVersionConflictError } from "@/domain/errors";
 
 describe("acciones de mejora de prompt", () => {
@@ -22,5 +22,11 @@ describe("acciones de mejora de prompt", () => {
     const service = { confirm: vi.fn().mockRejectedValue(new PromptVersionConflictError()) } as unknown as PromptImprovementService;
     expect(await handleImprovementAction(() => service, { projectId: "p", action: "confirm", expectedVersionNumber: 1, content: "Propuesta" }))
       .toMatchObject({ ok: false, message: expect.stringContaining("Tu propuesta sigue disponible") });
+  });
+
+  it("NEXO-PROMPT-509: explica una respuesta demasiado larga y sugiere menos variantes", async () => {
+    const service = { generateVariants: vi.fn().mockRejectedValue(new AiOutputLimitError("anthropic")) } as unknown as PromptImprovementService;
+    expect(await handleImprovementAction(() => service, { projectId: "p", action: "variants", count: 5 }))
+      .toEqual({ ok: false, message: expect.stringContaining("menos variantes") });
   });
 });

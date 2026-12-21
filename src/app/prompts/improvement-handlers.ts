@@ -1,6 +1,6 @@
 import type { PromptImprovementService } from "@/application/prompt-improvement-service";
 import { PromptProjectNotFoundError, PromptVersionConflictError } from "@/domain/errors";
-import { AiProviderError } from "@/domain/ports/ai-provider";
+import { AiOutputLimitError, AiProviderError } from "@/domain/ports/ai-provider";
 import { InvalidPromptImprovementError, type PromptTechnique } from "@/domain/prompt-improvement";
 
 export type ImprovementResult<T> = { readonly ok: true; readonly data: T } | { readonly ok: false; readonly message: string };
@@ -10,11 +10,13 @@ const FAILURE = "No se pudo completar la mejora. Tu versión y el texto escrito 
 const UNAVAILABLE = "El proveedor de IA no respondió. Tu versión y el texto escrito siguen disponibles; inténtalo de nuevo en unos minutos.";
 const CONFIGURATION = "El análisis no está configurado en este servidor. Tu versión y el texto escrito siguen disponibles.";
 const INVALID = "El proveedor devolvió un resultado con formato no válido. No se guardó ninguna versión; puedes reintentar.";
+const TOO_LONG = "La respuesta sería demasiado larga para generarla de una vez. Pide menos variantes o acorta el prompt; tu versión sigue disponible.";
 const CONFLICT = "La versión activa cambió mientras trabajabas. Tu propuesta sigue disponible: copia el texto antes de recargar y revisar la versión actual.";
 
 async function run<T>(action: () => Promise<T>): Promise<ImprovementResult<T>> {
   try { return { ok: true, data: await action() }; }
   catch (error) {
+    if (error instanceof AiOutputLimitError) return { ok: false, message: TOO_LONG };
     if (error instanceof AiProviderError) return { ok: false, message: error.message.includes("Falta la variable") ? CONFIGURATION : error.retryable ? UNAVAILABLE : error.message.includes("configuración") ? CONFIGURATION : INVALID };
     if (error instanceof InvalidPromptImprovementError) {
       console.error(`[ai] mejora descartada por no cumplir el contrato (${error.reason}).`);

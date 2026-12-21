@@ -12,13 +12,14 @@ import { PrismaPromptAnalysisRepository } from "@/infrastructure/persistence/pri
 import { requireTestDatabaseUrl } from "@/config/env";
 import { randomUUID } from "node:crypto";
 import { AnthropicAiProvider } from "@/infrastructure/ai/anthropic-ai-provider";
+import { AiOutputLimitError } from "@/domain/ports/ai-provider";
 import { PromptImprovementService } from "@/application/prompt-improvement-service";
 
 describe("Anthropic Messages HTTP simulado", () => {
   let server: Awaited<ReturnType<typeof startFakeAnthropicServer>>;
   beforeAll(async () => { server = await startFakeAnthropicServer(); });
   afterAll(async () => server.close());
-  afterEach(() => { server.setScenario("valid"); server.setResponsePayload(null); });
+  afterEach(() => { server.setScenario("valid"); server.setResponsePayload(null); server.setRawText(null); server.setStopReason("end_turn"); });
   const analyzer = () => new AnthropicPromptAnalyzer(new Anthropic({ apiKey: "test-only-fake-key", baseURL: server.baseURL, timeout: 150, maxRetries: 0, logLevel: "off" }), "test-model");
   it("NEXO-AI-002 y T5: SDK realiza petición con credencial configurada y respuesta válida", async () => {
     const output = await analyzer().analyze({ promptText: "ejemplo no sensible" });
@@ -104,5 +105,47 @@ describe("Anthropic Messages HTTP simulado", () => {
       expect(JSON.stringify(log.mock.calls)).not.toContain(source);
       expect(JSON.stringify(log.mock.calls)).not.toContain("test-only-fake-key");
     } finally { log.mockRestore(); }
+  });
+
+  describe("respuestas reales del proveedor (revisión de NEXT-002)", () => {
+    const improvement = async (baseText: string) => {
+      const projects = new InMemoryPromptProjectRepository();
+      const { project, initialVersion } = await projects.createProjectWithInitialVersion({ ownerId: "owner", name: "prueba", baseText });
+      const service = new PromptImprovementService(projects, () => new AnthropicAiProvider(new Anthropic({ apiKey: "test-only-fake-key", baseURL: server.baseURL, timeout: 500, maxRetries: 0, logLevel: "off" }), "test-model"));
+      return { projects, project, initialVersion, service };
+    };
+
+    it("NEXO-PROMPT-501: pide salida estructurada y acepta JSON envuelto en un bloque de código", async () => {
+      const { project, service } = await improvement("Redacta una guía para principiantes.");
+      server.setRawText('```json\n{"findings":[{"severity":"high","evidence":"guía para principiantes","issue":"Falta nivel","suggestion":"Define el nivel."}]}\n```');
+      expect((await service.diagnose(project.id)).data).toHaveLength(1);
+      expect(server.getMetadata().lastRequest).toMatchObject({ hasOutputSchema: true, maxTokens: 4000 });
+    });
+
+    it("NEXO-PROMPT-504: el tope de salida crece con el número de variantes", async () => {
+      const { project, service } = await improvement("x".repeat(9000));
+      server.setResponsePayload({ variants: [{ id: "a", approach: "A", content: "Uno" }, { id: "b", approach: "B", content: "Dos" }] });
+      await service.generateVariants(project.id, 2);
+      const forTwo = server.getMetadata().lastRequest?.maxTokens ?? 0;
+      await service.generateVariants(project.id, 4).catch(() => undefined);
+      expect(server.getMetadata().lastRequest?.maxTokens ?? 0).toBeGreaterThan(forTwo);
+    });
+
+    it("NEXO-PROMPT-509: una respuesta truncada por max_tokens se informa como límite de salida", async () => {
+      const { projects, project, initialVersion, service } = await improvement("Redacta una guía.");
+      server.setStopReason("max_tokens");
+      const log = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        await expect(service.adjust(project.id, "Hazla más larga")).rejects.toBeInstanceOf(AiOutputLimitError);
+        expect(await projects.listVersions(project.id)).toEqual([initialVersion]);
+      } finally { log.mockRestore(); }
+    });
+
+    it("NEXO-PROMPT-504: rechaza sin llamar al proveedor si las variantes no caben en la salida", async () => {
+      const { project, service } = await improvement("x".repeat(30_000));
+      const before = server.getMetadata().requestCount;
+      await expect(service.generateVariants(project.id, 5)).rejects.toBeInstanceOf(AiOutputLimitError);
+      expect(server.getMetadata().requestCount).toBe(before);
+    });
   });
 });

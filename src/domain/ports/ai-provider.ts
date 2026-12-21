@@ -14,6 +14,10 @@ export interface AiTextRequest {
   readonly instructions?: string;
   /** Texto de entrada principal. */
   readonly input: string;
+  /** Esquema JSON que la respuesta debe cumplir, si el proveedor admite salida estructurada. */
+  readonly responseSchema?: Readonly<Record<string, unknown>>;
+  /** Tope de tokens de salida estimado por el caso de uso. */
+  readonly maxOutputTokens?: number;
 }
 
 export interface AiTextResult {
@@ -41,5 +45,13 @@ export class AiProviderError extends Error {
   ) {
     super(message);
     this.name = "AiProviderError";
+  }
+}
+
+/** La respuesta pedida excede el tope de salida; reintentar igual no sirve. */
+export class AiOutputLimitError extends AiProviderError {
+  constructor(providerType: AiProviderType) {
+    super(providerType, false, "La respuesta solicitada supera la longitud máxima de salida.");
+    this.name = "AiOutputLimitError";
   }
 }

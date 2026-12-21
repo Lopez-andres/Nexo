@@ -1,14 +1,17 @@
 import Anthropic from "@anthropic-ai/sdk";
 
 import { ConfigurationError, requireAnthropicConfiguration } from "@/config/env";
-import { AiProviderError, type AiProvider, type AiTextRequest, type AiTextResult } from "@/domain/ports/ai-provider";
+import { AiOutputLimitError, AiProviderError, type AiProvider, type AiTextRequest, type AiTextResult } from "@/domain/ports/ai-provider";
 
 export interface AnthropicTextClient {
   readonly messages: { create(params: Anthropic.MessageCreateParamsNonStreaming): Promise<Anthropic.Message> };
 }
 
-const MAX_OUTPUT_TOKENS = 8000;
-const REQUEST_TIMEOUT_MS = 60_000;
+const DEFAULT_OUTPUT_TOKENS = 8000;
+/** Por debajo del umbral (~21 333) en el que el SDK exige streaming. */
+export const MAX_OUTPUT_TOKENS = 20_000;
+/** Una salida de 20 000 tokens puede tardar varios minutos. */
+const REQUEST_TIMEOUT_MS = 300_000;
 
 function logFailure(kind: string, detail: string): void {
   console.error(`[ai] mejora de prompt falló (${kind}; ${detail}).`);
@@ -38,12 +41,19 @@ export class AnthropicAiProvider implements AiProvider {
     try {
       response = await this.client.messages.create({
         model: this.model,
-        max_tokens: MAX_OUTPUT_TOKENS,
+        max_tokens: Math.min(request.maxOutputTokens ?? DEFAULT_OUTPUT_TOKENS, MAX_OUTPUT_TOKENS),
         system: request.instructions ?? "Devuelve una respuesta breve y útil.",
         messages: [{ role: "user", content: request.input }],
+        ...(request.responseSchema
+          ? { output_config: { format: { type: "json_schema" as const, schema: request.responseSchema as Record<string, unknown> } } }
+          : {}),
       });
     } catch (error) { throw normalizeProviderError(error); }
 
+    if (response.stop_reason === "max_tokens") {
+      logFailure("output_limit", "stop_reason max_tokens");
+      throw new AiOutputLimitError("anthropic");
+    }
     if (response.stop_reason !== "end_turn") {
       logFailure("invalid_response", `stop_reason ${response.stop_reason ?? "desconocido"}`);
       throw new AiProviderError("anthropic", false, "El proveedor devolvió una respuesta que no se puede interpretar.");

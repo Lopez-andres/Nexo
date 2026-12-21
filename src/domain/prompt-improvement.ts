@@ -18,19 +18,48 @@ function text(value: unknown, max: number): string | null {
   return typeof value === "string" && value.trim().length > 0 && value.length <= max ? value.trim() : null;
 }
 
+const WRAPPING_CHARS = new Set(['"', "'", "“", "”", "«", "»", "…", "."]);
+
+/** Recorta comillas y puntos suspensivos de los extremos sin expresiones regulares con retroceso. */
+function trimWrapping(value: string): string {
+  let start = 0;
+  let end = value.length;
+  while (start < end && (WRAPPING_CHARS.has(value[start]!) || value[start] === " ")) start++;
+  while (end > start && (WRAPPING_CHARS.has(value[end - 1]!) || value[end - 1] === " ")) end--;
+  return value.slice(start, end);
+}
+
+/** Compara sin depender de espacios, comillas envolventes ni puntos suspensivos. */
+function normalizeForMatch(value: string): string {
+  return trimWrapping(value.split(/\s/).filter(Boolean).join(" "));
+}
+
+export function isLiteralEvidence(evidence: string, source: string): boolean {
+  const needle = normalizeForMatch(evidence);
+  return needle.length > 0 && normalizeForMatch(source).includes(needle);
+}
+
+/**
+ * Devuelve solo los hallazgos válidos. Un hallazgo sin evidencia literal se
+ * descarta en lugar de anular todo el diagnóstico; si ninguno es válido, el
+ * contrato no se cumple. Cualquier puntaje que envíe el proveedor se ignora.
+ */
 export function parsePromptDiagnosis(value: unknown, source: string): PromptFinding[] {
   const root = record(value);
-  if (!root || "score" in root || "overallScore" in root || !Array.isArray(root.findings)) throw new InvalidPromptImprovementError("diagnosis_shape");
-  return root.findings.map((item) => {
+  if (!root || !Array.isArray(root.findings)) throw new InvalidPromptImprovementError("diagnosis_shape");
+  const findings: PromptFinding[] = [];
+  for (const item of root.findings) {
     const finding = record(item);
     const evidence = finding && text(finding.evidence, 500);
     const issue = finding && text(finding.issue, 500);
     const suggestion = finding && text(finding.suggestion, 500);
-    if (!finding || !["high", "medium", "low"].includes(String(finding.severity)) || !evidence || !source.includes(evidence) || !issue || !suggestion) {
-      throw new InvalidPromptImprovementError("diagnosis_finding");
+    if (!finding || !["high", "medium", "low"].includes(String(finding.severity)) || !evidence || !isLiteralEvidence(evidence, source) || !issue || !suggestion) {
+      continue;
     }
-    return { severity: finding.severity as FindingSeverity, evidence, issue, suggestion };
-  });
+    findings.push({ severity: finding.severity as FindingSeverity, evidence, issue, suggestion });
+  }
+  if (root.findings.length > 0 && findings.length === 0) throw new InvalidPromptImprovementError("diagnosis_finding");
+  return findings;
 }
 
 export function parsePromptTechniques(value: unknown): PromptTechnique[] {
@@ -72,7 +101,19 @@ export function parsePromptProposal(value: unknown): PromptProposal {
   return { content, changeSummary };
 }
 
+/** Quita un bloque ```json … ``` que envuelva toda la respuesta; si no lo hay, la devuelve igual. */
+function unwrapCodeFence(textValue: string): string {
+  const trimmed = textValue.trim();
+  if (!trimmed.startsWith("```") || !trimmed.endsWith("```") || trimmed.length < 6) return textValue;
+  const firstLineEnd = trimmed.indexOf("\n");
+  if (firstLineEnd < 0) return textValue;
+  const language = trimmed.slice(3, firstLineEnd).trim().toLowerCase();
+  if (language !== "" && language !== "json") return textValue;
+  return trimmed.slice(firstLineEnd + 1, -3);
+}
+
+/** Acepta JSON puro o envuelto en un bloque de código Markdown. */
 export function parseProviderJson(textValue: string): unknown {
-  try { return JSON.parse(textValue) as unknown; }
+  try { return JSON.parse(unwrapCodeFence(textValue)) as unknown; }
   catch { throw new InvalidPromptImprovementError("invalid_json"); }
 }

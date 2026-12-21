@@ -10,21 +10,35 @@ export async function startFakeAnthropicServer(initial: FakeScenario = "valid") 
   let responsePayload: unknown | null = null;
   let authorizationMatches = false;
   let requestCount = 0;
+  let rawText: string | null = null;
+  let stopReason = "end_turn";
+  // Solo metadatos de la última petición: nunca el contenido del prompt.
+  let lastRequest: { maxTokens?: number; hasOutputSchema: boolean } | null = null;
   const sockets = new Set<import("node:net").Socket>();
   const server: Server = createServer((req, res) => {
     if (req.method !== "POST" || req.url !== "/v1/messages") { res.writeHead(404).end(); return; }
     requestCount++;
     authorizationMatches = req.headers.authorization === "Bearer test-only-fake-key";
-    req.resume();
+    const chunks: Buffer[] = [];
+    req.on("data", (chunk: Buffer) => chunks.push(chunk));
+    req.on("end", () => {
+      try {
+        const body = JSON.parse(Buffer.concat(chunks).toString("utf8")) as { max_tokens?: number; output_config?: { format?: unknown } };
+        lastRequest = { maxTokens: body.max_tokens, hasOutputSchema: Boolean(body.output_config?.format) };
+      } catch { lastRequest = null; }
+      respond();
+    });
+    function respond() {
     if (scenario === "timeout") return;
     if (scenario === "401" || scenario === "429" || scenario === "500") {
       res.writeHead(Number(scenario), { "content-type": "application/json", "retry-after": "0" });
       res.end(JSON.stringify({ type: "error", error: { type: "test_error", message: "simulated error" } }));
       return;
     }
-    const payload = scenario === "invalid-json" ? "{invalid" : JSON.stringify(responsePayload ?? (scenario === "invalid-schema" ? { language: "es", sections: [] } : validAnalysisPayload()));
+    const payload = rawText ?? (scenario === "invalid-json" ? "{invalid" : JSON.stringify(responsePayload ?? (scenario === "invalid-schema" ? { language: "es", sections: [] } : validAnalysisPayload())));
     res.writeHead(200, { "content-type": "application/json" });
-    res.end(JSON.stringify({ id: "msg_test", type: "message", role: "assistant", model: "test-model", stop_reason: "end_turn", stop_sequence: null, content: [{ type: "text", text: payload }], usage: { input_tokens: 1, output_tokens: 1 } }));
+    res.end(JSON.stringify({ id: "msg_test", type: "message", role: "assistant", model: "test-model", stop_reason: stopReason, stop_sequence: null, content: [{ type: "text", text: payload }], usage: { input_tokens: 1, output_tokens: 1 } }));
+    }
   });
   server.on("connection", (socket) => { sockets.add(socket); socket.on("close", () => sockets.delete(socket)); });
   await new Promise<void>((resolve, reject) => { server.once("error", reject); server.listen(0, "127.0.0.1", resolve); });
@@ -33,7 +47,10 @@ export async function startFakeAnthropicServer(initial: FakeScenario = "valid") 
     baseURL,
     setScenario(value: FakeScenario) { scenario = value; },
     setResponsePayload(value: unknown) { responsePayload = value; },
-    getMetadata() { return { authorizationMatches, requestCount }; },
+    /** Texto literal de la respuesta, por ejemplo JSON envuelto en un bloque de código. */
+    setRawText(value: string | null) { rawText = value; },
+    setStopReason(value: string) { stopReason = value; },
+    getMetadata() { return { authorizationMatches, requestCount, lastRequest }; },
     async close() { for (const socket of sockets) socket.destroy(); await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve())); },
   };
 }

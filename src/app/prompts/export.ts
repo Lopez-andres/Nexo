@@ -8,10 +8,16 @@ export function createMarkdownFilename(projectName: string, versionNumber: numbe
   const safeName = projectName
     .replace(/[<>:"/\\|?*\u0000-\u001f\u007f]/g, "-")
     .replace(/\s+/g, "-")
-    .replace(/-+/g, "-")
-    .replace(/^[-.]+|[-.]+$/g, "") || "prompt";
+    .replace(/-+/g, "-");
+  return `${trimDashesAndDots(safeName) || "prompt"}-v${versionNumber}.md`;
+}
 
-  return `${safeName}-v${versionNumber}.md`;
+function trimDashesAndDots(value: string): string {
+  let start = 0;
+  let end = value.length;
+  while (start < end && (value[start] === "-" || value[start] === ".")) start++;
+  while (end > start && (value[end - 1] === "-" || value[end - 1] === ".")) end--;
+  return value.slice(start, end);
 }
 
 export function createMarkdownDownload(content: string, projectName: string, versionNumber: number) {
