@@ -12,6 +12,19 @@ export default defineConfig({
   },
   test: {
     environment: "node",
+    coverage: {
+      provider: "v8",
+      include: ["src/**/*.{ts,tsx}"],
+      exclude: ["src/generated/**", "src/**/*.d.ts"],
+      reporter: ["text-summary", "lcov", "html"],
+      reportsDirectory: "coverage",
+      // Mínimos actuales: dominio y aplicación concentran las reglas; la UI aún no tiene pruebas de interfaz.
+      thresholds: {
+        lines: 60,
+        "src/domain/**": { lines: 90, branches: 85 },
+        "src/application/**": { lines: 90, branches: 75 },
+      },
+    },
     projects: [
       {
         extends: true,
