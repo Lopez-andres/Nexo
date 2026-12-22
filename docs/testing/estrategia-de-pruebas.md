@@ -8,7 +8,7 @@
 |---|---|---|---|
 | Unitarias | `tests/unit/` | Dominio, casos de uso, handlers, adaptadores con clientes simulados y reglas de arquitectura | `npm test` |
 | Integración | `tests/integration/` | PostgreSQL real (Docker), migraciones y el SDK de Anthropic contra un servidor HTTP falso | `npm run test:integration` |
-| Interfaz (E2E) | `tests/e2e/` | Recorridos reales en Chrome contra `next dev`, PostgreSQL de pruebas y el servidor Anthropic falso | `npm run test:e2e` |
+| Interfaz (E2E) | `tests/e2e/` | Recorridos reales en Chrome contra la versión compilada, PostgreSQL de pruebas y el servidor Anthropic falso | `npm run test:e2e` |
 | Cobertura | `coverage/` (no se versiona) | Todas las pruebas con informe lcov y HTML | `npm run test:coverage` |
 | Calidad estática | SonarQube local | Bugs, vulnerabilidades, hotspots, smells, duplicación y cobertura | ver abajo |
 | Manual | `docs/audit/*-validation.md` | Revisión visual y casos que aún no tienen prueba de interfaz | — |
@@ -41,15 +41,21 @@ Así se prueba lo que suele romper con un modelo real sin usar una API key.
 Requieren Docker con PostgreSQL (`docker compose up -d`) y Google Chrome instalado; no descargan navegadores.
 
 - `tests/e2e/global-setup.ts` borra y migra la base `*_test` y levanta el servidor Anthropic falso en `127.0.0.1:4010`.
-- `playwright.config.ts` arranca `next dev` en `localhost:3200` con esa base y credenciales ficticias.
+- `playwright.config.ts` compila y arranca la aplicación (`next build` + `next start`) en `localhost:3200` con esa base y credenciales ficticias. Fija `AI_PROVIDER=anthropic` para no usar nunca el Claude Code local.
 - Cada prueba cambia la respuesta de la IA con `POST /__control` del servidor falso.
 - Los fallos dejan captura y traza en `test-results/` (no se versiona); `npx playwright show-trace <archivo>` las abre.
 
-Cubre en prompts: crear proyecto y validación, guardar versiones, recarga, conflicto entre pestañas, copiar y descargar con `[DATO]` (incluido el archivo descargado y el portapapeles real), análisis, error del proveedor, diagnóstico con JSON en bloque de código, ajuste libre con confirmación y respuesta truncada.
+Cubre en prompts (`tests/e2e/prompts.spec.ts`): entrada y barra, recientes, recolección, reescritura al terminar y su fallo, secciones omitidas, aviso de longitud, ajuste libre con confirmación, edición y versiones, conflicto entre pestañas, copiar y descargar con `[DATO]` (incluido el archivo y el portapapeles real) y memoria entre módulos. Diagnóstico, técnicas y variantes ya no están en pantalla; sus reglas se prueban en unitarias e integración.
 
-Cubre en skills (`tests/e2e/skills.spec.ts`): enlace desde la portada, análisis con estados y preguntas, omitir secciones, vista previa exacta, validación de nombre y descripción, descripciones alternativas, rutas por destino, archivo descargado idéntico a la vista previa, error del proveedor y aviso al salir con cambios sin descargar.
+Cubre en skills (`tests/e2e/skills.spec.ts`): enlace desde la barra, análisis con estados y preguntas, omitir secciones, vista previa exacta, validación de nombre y descripción, descripciones alternativas, rutas por destino, archivo descargado idéntico a la vista previa, error del proveedor y aviso al salir con cambios sin descargar.
 
-Si `next dev` recarga la página en mitad de una prueba (por ejemplo, al editar `src/` mientras corren), las pruebas fallan por tiempo de espera; vuelve a ejecutarlas sin tocar archivos.
+Cubre contraste y foco (`tests/e2e/contrast.spec.ts`): texto visible con contraste AA en los dos temas.
+
+Si `npm run dev` empieza a recargar la página sin parar, detén el servidor y borra la caché de desarrollo:
+
+```bash
+rm -rf .next/dev
+```
 
 ## SonarQube local
 
