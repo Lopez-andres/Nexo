@@ -57,17 +57,24 @@ describe("Dependencias de la presentación (NEXO-PROMPT-209)", () => {
     }
   });
 
-  it("solo el panel de análisis y el creador de skills ofrecen analizar, mediante acciones de servidor", () => {
+  it("solo la entrada, el panel de secciones y el creador de skills ofrecen analizar, mediante acciones de servidor", () => {
     const offering = files.filter(([, file]) =>
       /<(button|Link|a)\b[^>]*>[^<]*(analiz|mejorar con|generar con)/i.test(readFileSync(file, "utf8")),
     );
     expect(offering.map(([relative]) => relative).sort()).toEqual([
-      "src/app/prompts/[projectId]/analysis-panel.tsx",
+      "src/app/prompts/[projectId]/sections-pane.tsx",
+      "src/app/prompts/prompt-start.tsx",
       "src/app/skills/skill-workspace.tsx",
     ]);
-    const panel = readFileSync(path.join(APP_DIR, "prompts", "[projectId]", "analysis-panel.tsx"), "utf8");
-    expect(panel).toContain('from "../analysis-actions"');
-    expect(panel).toMatch(/^\s*["']use client["']/);
+    // El panel solo avisa al estudio; el estudio llama a la acción de servidor.
+    const studio = readFileSync(path.join(APP_DIR, "prompts", "[projectId]", "studio.tsx"), "utf8");
+    expect(studio).toContain('from "../analysis-actions"');
+    expect(studio).toMatch(/^\s*["']use client["']/);
+    expect(readFileSync(path.join(APP_DIR, "prompts", "[projectId]", "sections-pane.tsx"), "utf8")).not.toMatch(/actions"/);
+    // La entrada solo crea el proyecto; el análisis empieza en el estudio.
+    const start = readFileSync(path.join(APP_DIR, "prompts", "prompt-start.tsx"), "utf8");
+    expect(start).toContain('from "./actions"');
+    expect(start).not.toContain("analysis-actions");
     const workspace = readFileSync(path.join(APP_DIR, "skills", "skill-workspace.tsx"), "utf8");
     expect(workspace).toContain('from "./actions"');
     expect(workspace).toMatch(/^\s*["']use client["']/);

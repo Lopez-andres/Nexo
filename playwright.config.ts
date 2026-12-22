@@ -6,8 +6,10 @@ import { E2E_ANTHROPIC_ENV, E2E_PORT } from "./tests/e2e/environment";
 const testDatabaseUrl = readTestDatabaseUrlSource() ?? "";
 
 /**
- * Pruebas de interfaz contra `next dev` con la base de pruebas y el servidor
- * Anthropic falso. Usa el Google Chrome instalado: no descarga navegadores.
+ * Pruebas de interfaz contra la versión compilada (`next build` + `next start`)
+ * con la base de pruebas y el servidor Anthropic falso. No usa `next dev`: su
+ * caché compartida con el servidor de desarrollo llegaba a recargar la página
+ * en bucle. Usa el Google Chrome instalado: no descarga navegadores.
  */
 export default defineConfig({
   testDir: "tests/e2e",
@@ -29,10 +31,10 @@ export default defineConfig({
     screenshot: "only-on-failure",
   },
   webServer: {
-    command: `npx next dev --port ${E2E_PORT} --hostname localhost`,
+    command: `npx next build && npx next start --port ${E2E_PORT} --hostname localhost`,
     url: `http://localhost:${E2E_PORT}/api/health`,
     reuseExistingServer: false,
-    timeout: 120_000,
+    timeout: 240_000,
     env: { DATABASE_URL: testDatabaseUrl, ...E2E_ANTHROPIC_ENV },
   },
 });

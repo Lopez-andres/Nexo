@@ -120,4 +120,41 @@ describe("PromptImprovementService", () => {
       expect(await projects.listVersions(project.id)).toEqual([initialVersion]);
     });
   });
+
+  it("NEXO-UI-001 (reescritura): reescribe el borrador con el prompt original como contexto y no guarda nada", async () => {
+    const projects = new InMemoryPromptProjectRepository();
+    const { project, initialVersion } = await projects.createProjectWithInitialVersion({ ownerId: "owner", name: "P", baseText: "Explica recursividad." });
+    const fake = fakeProvider({ content: "## Rol\n\nEres profesor de programación...", changeSummary: "Desarrollé rol y tarea." });
+    const service = new PromptImprovementService(projects, () => fake.provider);
+
+    const result = await service.rewriteDraft(project.id, "## Rol\n\nProfesor.");
+
+    expect(result).toMatchObject({ sourceVersionNumber: 1, data: { changeSummary: "Desarrollé rol y tarea." } });
+    const input = JSON.parse(fake.requests[0]!.input);
+    expect(input).toEqual({ source: "## Rol\n\nProfesor.", parameters: { original: "Explica recursividad." }, output: "proposal" });
+    expect(fake.requests[0]!.instructions).toContain("[DATO:");
+    expect(fake.requests[0]!.maxOutputTokens).toBeGreaterThanOrEqual(8000);
+    expect(await projects.listVersions(project.id)).toEqual([initialVersion]);
+  });
+
+  it("NEXO-PROMPT-006/011: la reescritura no añade las secciones omitidas", async () => {
+    const projects = new InMemoryPromptProjectRepository();
+    const { project } = await projects.createProjectWithInitialVersion({ ownerId: "owner", name: "P", baseText: "x" });
+    const fake = fakeProvider({ content: "## Rol\n\nA\n\n## Tono\n\nCercano\n\n## Criterios de calidad\n\n```\n## Tono\n```", changeSummary: "s" });
+    const service = new PromptImprovementService(projects, () => fake.provider);
+
+    const result = await service.rewriteDraft(project.id, "## Rol\n\nA\n");
+
+    expect(result.data.content).toBe("## Rol\n\nA\n\n## Criterios de calidad\n\n```\n## Tono\n```\n");
+  });
+
+  it("rechaza un borrador vacío o demasiado largo sin llamar a la IA", async () => {
+    const projects = new InMemoryPromptProjectRepository();
+    const { project } = await projects.createProjectWithInitialVersion({ ownerId: "owner", name: "P", baseText: "x" });
+    const fake = fakeProvider({});
+    const service = new PromptImprovementService(projects, () => fake.provider);
+    await expect(service.rewriteDraft(project.id, "  ")).rejects.toThrow();
+    await expect(service.rewriteDraft(project.id, "x".repeat(60_001))).rejects.toThrow();
+    expect(fake.requests).toHaveLength(0);
+  });
 });
