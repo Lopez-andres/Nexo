@@ -48,6 +48,14 @@ test.beforeEach(async ({ request }) => {
   await fakeProvider(request);
 });
 
+test("NEXO-UI-004: en escritorio, abrir «Tu idea» no desplaza la página", async ({ page, request }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await analyzeIdea(page, request);
+  await page.getByText("Tu idea", { exact: true }).click();
+  await expect(page.getByRole("button", { name: "Analizar de nuevo" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0);
+});
+
 test("la barra enlaza el creador de skills", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("navigation", { name: "Módulos" }).getByRole("link", { name: "Skills" }).click();

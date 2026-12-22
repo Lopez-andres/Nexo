@@ -94,6 +94,8 @@ test.describe("recolección y reescritura", () => {
     await expect(versions(page)).toHaveCount(2);
     await expect(button(page, "Copiar")).toBeVisible();
     expect(await fits()).toBe(true);
+    await page.getByText("Texto base", { exact: true }).click();
+    expect(await fits()).toBe(true);
 
     await button(page, "Copiar").click();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`${REWRITTEN}\n`);
