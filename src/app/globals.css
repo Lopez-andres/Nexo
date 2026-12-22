@@ -1,39 +1,114 @@
+/*
+ * Tokens del artefacto original de Nexo (SPEC-UI-001). Prompts usa el verde;
+ * Skills sustituye solo el acento por azul con `data-mode="skills"`.
+ */
 :root {
-  --color-bg: #f7f7f5;
-  --color-surface: #ffffff;
-  --color-text: #1c1c1a;
-  --color-muted: #5f5f5a;
-  --color-border: #e2e2dc;
-  --color-accent: #3b5bdb;
-  --color-accent-soft: #e7ecfd;
-  --color-on-accent: #ffffff;
-  --color-danger: #b42318;
-  --color-danger-soft: #fdecea;
-  --color-success: #1a7f4b;
-  --color-success-soft: #e6f4ec;
-  --color-warning: #9a5b00;
-  --color-warning-soft: #fdf1dc;
-  --radius: 12px;
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  color-scheme: light dark;
+  --bg: #f5f7f4;
+  --panel: #ffffff;
+  --ink: #161a17;
+  --muted: #53625a;
+  --line: #ccd5cc;
+  --teal: #003a2a;
+  --teal-ink: #00583f;
+  --teal-soft: #dcebe3;
+  --on-teal: #ffffff;
+  --amber: #7a4b00;
+  --amber-soft: #f6ebcf;
+  --amber-line: #c79a3e;
+  --danger: #9b2c1f;
+  --danger-soft: #f6e2dc;
+  --focus: #00694c;
+  --ok: #1f8a4c;
+  --ok-soft: #dcf2e4;
+  --display: var(--font-display), "Quicksand", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --sans: var(--font-body), "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: var(--font-code), "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --topbar-h: 58px;
+  --radius: 16px;
+
+  /* Nombres anteriores, apuntando a los tokens nuevos. */
+  --color-bg: var(--bg);
+  --color-surface: var(--panel);
+  --color-text: var(--ink);
+  --color-muted: var(--muted);
+  --color-border: var(--line);
+  --color-accent: var(--teal-ink);
+  --color-accent-soft: var(--teal-soft);
+  --color-on-accent: var(--on-teal);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-success: var(--ok);
+  --color-success-soft: var(--ok-soft);
+  --color-warning: var(--amber);
+  --color-warning-soft: var(--amber-soft);
+  --font-sans: var(--sans);
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --bg: #151613;
+  --panel: #1e211b;
+  --ink: #fffaca;
+  --muted: #b7bca0;
+  --line: #343829;
+  --teal: #0c6647;
+  --teal-ink: #8fd9bc;
+  --teal-soft: #0f3025;
+  --on-teal: #fffaca;
+  --amber: #e7b85a;
+  --amber-soft: #3a2e12;
+  --amber-line: #7e6428;
+  --danger: #e7897a;
+  --danger-soft: #3a1c16;
+  --focus: #5fbf98;
+  --ok: #4ed08a;
+  --ok-soft: #13311f;
+  color-scheme: dark;
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
-    --color-bg: #141413;
-    --color-surface: #1d1d1b;
-    --color-text: #ececea;
-    --color-muted: #a3a39d;
-    --color-border: #33332f;
-    --color-accent: #8ea4ff;
-    --color-accent-soft: #232a45;
-    --color-on-accent: #10142a;
-    --color-danger: #ff8a7a;
-    --color-danger-soft: #3a1f1c;
-    --color-success: #6fd39b;
-    --color-success-soft: #173326;
-    --color-warning: #f2c26b;
-    --color-warning-soft: #3a2e17;
+  :root:not([data-theme="light"]) {
+    --bg: #151613;
+    --panel: #1e211b;
+    --ink: #fffaca;
+    --muted: #b7bca0;
+    --line: #343829;
+    --teal: #0c6647;
+    --teal-ink: #8fd9bc;
+    --teal-soft: #0f3025;
+    --on-teal: #fffaca;
+    --amber: #e7b85a;
+    --amber-soft: #3a2e12;
+    --amber-line: #7e6428;
+    --danger: #e7897a;
+    --danger-soft: #3a1c16;
+    --focus: #5fbf98;
+    --ok: #4ed08a;
+    --ok-soft: #13311f;
+    color-scheme: dark;
+  }
+}
+
+[data-mode="skills"] {
+  --teal: #1b365d;
+  --teal-ink: #1e4478;
+  --teal-soft: #dfe7f2;
+  --focus: #2a5494;
+}
+
+:root[data-theme="dark"] [data-mode="skills"] {
+  --teal: #25528f;
+  --teal-ink: #a8c4ee;
+  --teal-soft: #15243b;
+  --focus: #6e9bdd;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) [data-mode="skills"] {
+    --teal: #25528f;
+    --teal-ink: #a8c4ee;
+    --teal-soft: #15243b;
+    --focus: #6e9bdd;
   }
 }
 
@@ -50,14 +125,36 @@ body {
 }
 
 body {
-  background: var(--color-bg);
-  color: var(--color-text);
-  font-family: var(--font-sans);
-  line-height: 1.55;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 16px;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
 
+h1,
+h2,
+h3 {
+  font-family: var(--display);
+  font-weight: 700;
+  letter-spacing: -0.005em;
+}
+
 :focus-visible {
-  outline: 2px solid var(--color-accent);
+  outline: 3px solid var(--focus);
   outline-offset: 2px;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

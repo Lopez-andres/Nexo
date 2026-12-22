@@ -2,6 +2,7 @@ import { PromptProjectNotFoundError, PromptVersionConflictError } from "@/domain
 import type {
   ProjectWithInitialVersion,
   PromptProjectRepository,
+  RecentPromptProject,
 } from "@/domain/ports/prompt-project-repository";
 import type { NewPromptProject, PromptProject, PromptProjectId } from "@/domain/prompt-project";
 import {
@@ -152,5 +153,24 @@ export class PrismaPromptProjectRepository implements PromptProjectRepository {
       orderBy: { number: "asc" },
     });
     return rows.map(toVersion);
+  }
+
+  async listRecentProjects(ownerId: string, limit: number): Promise<RecentPromptProject[]> {
+    if (!isUuid(ownerId) || limit < 1) return [];
+    const rows = await this.prisma.promptProject.findMany({
+      where: { ownerId },
+      include: {
+        _count: { select: { versions: true } },
+        versions: { orderBy: { number: "desc" }, take: 1, select: { createdAt: true } },
+      },
+    });
+    return rows
+      .map(({ _count, versions, ...row }) => ({
+        project: toProject(row),
+        versionCount: _count.versions,
+        lastActivityAt: versions[0]?.createdAt ?? row.createdAt,
+      }))
+      .sort((a, b) => b.lastActivityAt.getTime() - a.lastActivityAt.getTime())
+      .slice(0, limit);
   }
 }

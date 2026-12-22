@@ -4,7 +4,7 @@ import { AiOutputLimitError, AiProviderError } from "@/domain/ports/ai-provider"
 import { InvalidPromptImprovementError, type PromptTechnique } from "@/domain/prompt-improvement";
 
 export type ImprovementResult<T> = { readonly ok: true; readonly data: T } | { readonly ok: false; readonly message: string };
-export type ImprovementAction = "diagnose" | "recommend" | "apply" | "variants" | "adjust" | "confirm";
+export type ImprovementAction = "diagnose" | "recommend" | "apply" | "variants" | "adjust" | "rewrite" | "confirm";
 
 const FAILURE = "No se pudo completar la mejora. Tu versión y el texto escrito siguen disponibles; inténtalo de nuevo.";
 const UNAVAILABLE = "El proveedor de IA no respondió. Tu versión y el texto escrito siguen disponibles; inténtalo de nuevo en unos minutos.";
@@ -44,6 +44,10 @@ export function handleImprovementAction(
     }
     case "variants": return run(() => service().generateVariants(input.projectId as string, input.count as number));
     case "adjust": return run(() => service().adjust(input.projectId as string, input.instruction as string));
+    case "rewrite": {
+      if (typeof input.content !== "string" || !input.content.trim() || input.content.length > 60_000) return Promise.resolve({ ok: false, message: FAILURE });
+      return run(() => service().rewriteDraft(input.projectId as string, input.content as string));
+    }
     case "confirm": return run(async () => ({ versionNumber: await service().confirm(input.projectId as string, input.expectedVersionNumber as number, input.content as string) }));
     default: return Promise.resolve({ ok: false, message: FAILURE });
   }

@@ -5,10 +5,7 @@ import { PromptProjectNotFoundError } from "@/domain/errors";
 import type { PromptSectionKey } from "@/domain/prompt-analysis";
 import { getPromptAnalysisService, getPromptProjectService, getPromptDraftService } from "@/infrastructure/composition";
 
-import { SiteHeader } from "../../_components/site-header";
-import styles from "../prompts.module.css";
-import type { AnalysisView } from "./analysis-panel";
-import { PromptWorkspaceView, type VersionView } from "./prompt-workspace";
+import { PromptStudio, type AnalysisView, type VersionView } from "./studio";
 
 export const metadata: Metadata = { title: "Proyecto de prompt · Nexo" };
 
@@ -31,10 +28,13 @@ const dateFormat = new Intl.DateTimeFormat("es", { dateStyle: "medium", timeStyl
 
 export default async function PromptProjectPage({
   params,
+  searchParams,
 }: {
   readonly params: Promise<{ projectId: string }>;
+  readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { projectId } = await params;
+  const { analizar } = await searchParams;
 
   let workspace;
   try {
@@ -53,7 +53,6 @@ export default async function PromptProjectPage({
       workspace.versions.find((version) => version.id === latest.sourceVersionId)?.number ?? null,
     providerLabel: PROVIDER_LABELS[latest.providerType] ?? latest.providerType,
     model: latest.model,
-    language: latest.language,
     createdAtIso: latest.createdAt.toISOString(),
     createdAtLabel: dateFormat.format(latest.createdAt),
     sections: latest.sections.map((section) => ({
@@ -76,21 +75,22 @@ export default async function PromptProjectPage({
   }));
 
   return (
-    <>
-      <SiteHeader />
-      <main className={styles.main}>
-        <p className={styles.eyebrow}>Proyecto de prompt</p>
-        <h1 className={styles.title}>{workspace.project.name}</h1>
-        <PromptWorkspaceView
-          key={workspace.activeVersion?.id ?? "empty"}
-          projectId={workspace.project.id}
-          projectName={workspace.project.name}
-          baseText={workspace.project.baseText}
-          versions={versions}
-          analysis={analysis}
-          draftWorkspace={draftWorkspace && { analysisId: draftWorkspace.analysis.id, sections: draftWorkspace.analysis.sections, decisions: draftWorkspace.decisions, settings: draftWorkspace.settings, stale: draftWorkspace.stale, activeVersionNumber: draftWorkspace.activeVersionNumber }}
-        />
-      </main>
-    </>
+    <PromptStudio
+      // Un análisis nuevo reinicia el estudio; una versión nueva no (conserva avisos y pestaña).
+      key={latest?.id ?? "sin-analisis"}
+      projectId={workspace.project.id}
+      projectName={workspace.project.name}
+      baseText={workspace.project.baseText}
+      versions={versions}
+      analysis={analysis}
+      draft={draftWorkspace && {
+        analysisId: draftWorkspace.analysis.id,
+        decisions: draftWorkspace.decisions,
+        settings: draftWorkspace.settings,
+        stale: draftWorkspace.stale,
+        activeVersionNumber: draftWorkspace.activeVersionNumber,
+      }}
+      autoAnalyze={analizar === "1"}
+    />
   );
 }

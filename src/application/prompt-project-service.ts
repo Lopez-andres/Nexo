@@ -2,6 +2,7 @@ import { PromptProjectNotFoundError, PromptVersionNotFoundError } from "@/domain
 import type {
   ProjectWithInitialVersion,
   PromptProjectRepository,
+  RecentPromptProject,
 } from "@/domain/ports/prompt-project-repository";
 import {
   validateNewPromptProject,
@@ -43,6 +44,11 @@ export class PromptProjectService {
    */
   async createProjectWithInitialVersion(input: NewPromptProject): Promise<ProjectWithInitialVersion> {
     return this.repository.createProjectWithInitialVersion(validateNewPromptProject(input));
+  }
+
+  /** Proyectos con actividad más reciente del propietario (NEXO-UI-003). */
+  async listRecentProjects(ownerId: string, limit = 5): Promise<RecentPromptProject[]> {
+    return this.repository.listRecentProjects(ownerId, Math.max(0, Math.min(limit, 20)));
   }
 
   /** Proyecto, historial y versión activa (NEXO-PROMPT-204 y 206). */
