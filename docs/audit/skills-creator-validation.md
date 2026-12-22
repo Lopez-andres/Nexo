@@ -47,8 +47,24 @@
 - Nueva dependencia de desarrollo `yaml` 2.9.1, solo para comprobar en pruebas que el frontmatter es YAML válido.
 - La prueba de arquitectura que limitaba "Analizar" al panel de prompts ahora admite también `src/app/skills/skill-workspace.tsx`, que llama a su propia acción de servidor.
 
+## Prueba con proveedor real (2026-12-22)
+
+Proveedor local Claude Code (ADR-007), app en `localhost:3000`, ideas ficticias.
+
+| Recorrido | Resultado |
+|---|---|
+| Análisis del ejemplo (destino Claude Code) | Nombre válido, descripción, 5 secciones y 1 pregunta |
+| Tres descripciones alternativas | Tres enfoques distintos; la elegida reemplazó la actual |
+| Omitir y volver a analizar | La sección omitida siguió fuera y el texto escrito se conservó |
+| Idea vaga con tildes (destino Gemini) | Nombre sin tildes, 4 secciones, 2 preguntas y rutas de Gemini |
+| Uso del `SKILL.md` de la segunda idea en Claude Code | Reconocido como skill; pidió los datos faltantes sin inventarlos y respondió en la tabla indicada |
+
+Fallo encontrado y corregido: al abrir «Tu idea», la página se desplazaba 378 px en 1280×720 (NEXO-UI-004). Las etiquetas ocultas no quedaban contenidas en el panel con desplazamiento. Prueba añadida en `tests/e2e/skills.spec.ts`.
+
+No se repitió la descarga del archivo (la cubre la prueba de navegador) ni se probó en Codex o Gemini.
+
 ## Pendiente
 
-- Aceptación con el proveedor real (requiere `ANTHROPIC_API_KEY` y `ANTHROPIC_MODEL` en `.env`).
+- Aceptación de Andrés sobre los resultados con proveedor real.
 - Verificar las rutas de Antigravity CLI, que según la documentación de Gemini sustituyó a Gemini CLI el 2026-06-18.
 - Revisión visual de Andrés.

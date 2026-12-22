@@ -1,6 +1,6 @@
 # SPEC-SKILL-001: Creador de Agent Skills
 
-**Estado:** aprobada (Andrés, 2026-12-21) e implementada en `feat/skills-creator`; pendiente aceptación con proveedor real y revisión visual. Plan: `docs/tasks/SKILL-001-brief.md`; evidencia: `docs/audit/skills-creator-validation.md`
+**Estado:** aprobada (Andrés, 2026-12-21) e implementada en `feat/skills-creator`; probada con Claude Code local el 2026-12-22; pendiente aceptación y revisión visual de Andrés. Plan: `docs/tasks/SKILL-001-brief.md`; evidencia: `docs/audit/skills-creator-validation.md`
 **Prioridad:** alta
 **Versión:** 0.3
 **Última actualización:** 2026-12-21

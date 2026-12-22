@@ -22,7 +22,7 @@ Conservar y convertir en una aplicación independiente los flujos validados del 
 ### Estado de entrega
 
 - Creador de prompts: proyecto/versiones persistentes, análisis estructurado, borrador guiado, copiar/descargar y mejora asistida implementados. SPEC-PROMPT-004 recibió aceptación técnica en la revisión de NEXT-001. SPEC-PROMPT-005 tiene revisión técnica y espera aceptación con proveedor real.
-- Creador de Agent Skills: implementado según SPEC-SKILL-001, sin historial; pendiente prueba con proveedor real y aceptación.
+- Creador de Agent Skills: implementado según SPEC-SKILL-001, sin historial; probado con Claude Code local; pendiente aceptación.
 - Interfaz de estudio en una sola pantalla (SPEC-UI-001): implementada y verificada; pendiente aceptación visual.
 - Técnicas, diagnóstico, variantes y ajuste libre: construidos según SPEC-PROMPT-005; en pantalla solo queda «Ajuste libre». El análisis y la reescritura se han probado con el proveedor local Claude Code (ADR-007).
 - Evaluación y comparación de versiones: etapa futura descrita como propuesta en SPEC-EVAL-001.

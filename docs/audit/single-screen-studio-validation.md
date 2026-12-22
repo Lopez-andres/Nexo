@@ -29,7 +29,7 @@
 
 - `npx tsc --noEmit`: aprobado.
 - `npx vitest run`: 37 archivos, 506 pruebas (unitarias e integración).
-- `npx playwright test`: 25 pruebas, dos pasadas seguidas sin fallos.
+- `npx playwright test`: 25 pruebas, dos pasadas seguidas sin fallos; 26 tras añadir la prueba del desplazamiento en Skills.
 - `npm run build`: aprobado.
 - Con el proveedor local Claude Code (Pro): un análisis y una reescritura reales.
 
@@ -44,6 +44,5 @@
 
 - Aceptación visual de Andrés.
 - La reescritura real no se repitió después de corregir las secciones omitidas.
-- Skills no se ha probado con proveedor real.
 - Móvil: solo apilado en una columna, sin revisión.
 - SonarQube no se ha vuelto a ejecutar en esta rama.
