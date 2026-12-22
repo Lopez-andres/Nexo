@@ -53,11 +53,19 @@ interface StudioMemory {
   collectOrder: PromptSectionKey[];
   collecting: boolean;
   activeKey: PromptSectionKey;
+}
+const studioMemory = new Map<string, StudioMemory>();
+
+/** Lo escrito en la hoja es del proyecto: un análisis nuevo reinicia el panel, no la hoja. */
+interface SheetMemory {
   adjustment: string;
   editing: string | null;
   pending: PendingResult | null;
 }
-const studioMemory = new Map<string, StudioMemory>();
+const sheetMemory = new Map<string, SheetMemory>();
+
+const UNSAVED_EDIT: Msg = { kind: "warn", text: "Tienes una edición a mano sin guardar en la hoja. Cancélala para escribir el prompt con tus respuestas. Si la guardas, será una versión nueva y habrá que analizarla de nuevo." };
+const UNSAVED_PROPOSAL: Msg = { kind: "warn", text: "Tienes una propuesta sin guardar en la hoja. Descártala para escribir el prompt con tus respuestas. Si la confirmas, será una versión nueva y habrá que analizarla de nuevo." };
 
 const GENERIC_FAILURE = "No se pudo completar la acción. Lo que escribiste sigue en pantalla; inténtalo de nuevo.";
 type Result<T> = { readonly ok: true; readonly data: T } | { readonly ok: false; readonly message: string };
@@ -81,6 +89,7 @@ export function PromptStudio({ projectId, projectName, baseText, versions, analy
 
   const memoryKey = `${projectId}:${draft?.analysisId ?? "sin-analisis"}`;
   const [memory] = useState(() => studioMemory.get(memoryKey));
+  const [sheet] = useState(() => sheetMemory.get(projectId));
   const [initialOrder] = useState<PromptSectionKey[]>(() => {
     if (memory) return memory.collectOrder;
     if (!draft || draft.stale) return [];
@@ -98,12 +107,11 @@ export function PromptStudio({ projectId, projectName, baseText, versions, analy
   const [busy, setBusy] = useState<Busy | null>(null);
   const [panelMsg, setPanelMsg] = useState<Msg | null>(null);
   const [sheetMsg, setSheetMsg] = useState<Msg | null>(null);
-  const [pending, setPending] = useState<PendingResult | null>(memory?.pending ?? null);
-  const [editing, setEditing] = useState<string | null>(memory?.editing ?? null);
+  const [pending, setPending] = useState<PendingResult | null>(sheet?.pending ?? null);
+  const [editing, setEditing] = useState<string | null>(sheet?.editing ?? null);
   const [editError, setEditError] = useState<string | null>(null);
   const [viewNumber, setViewNumber] = useState<number | null>(null);
-  const [adjustment, setAdjustment] = useState(memory?.adjustment ?? "");
-
+  const [adjustment, setAdjustment] = useState(sheet?.adjustment ?? "");
 
   const [pendingExport, setPendingExport] = useState<"copy" | "download" | null>(null);
   const [copying, setCopying] = useState(false);
@@ -112,6 +120,8 @@ export function PromptStudio({ projectId, projectName, baseText, versions, analy
   const autoRan = useRef(false);
 
   const stale = draft?.stale ?? false;
+  /** Trabajo de la hoja que se perdería al guardar otra versión. */
+  const unsaved = pending ? UNSAVED_PROPOSAL : editing !== null && editing !== active?.content ? UNSAVED_EDIT : null;
   const allDecided = decisions.length > 0 && decisions.every((decision) => decision.state !== "pending");
 
   /** Ejecuta una acción de servidor con estado en la barra y aviso recuperable. */
@@ -155,8 +165,17 @@ export function PromptStudio({ projectId, projectName, baseText, versions, analy
   }, []);
 
   useEffect(() => {
-    studioMemory.set(memoryKey, { decisions, collectOrder, collecting, activeKey, adjustment, editing, pending });
-  }, [memoryKey, decisions, collectOrder, collecting, activeKey, adjustment, editing, pending]);
+    studioMemory.set(memoryKey, { decisions, collectOrder, collecting, activeKey });
+  }, [memoryKey, decisions, collectOrder, collecting, activeKey]);
+
+  useEffect(() => {
+    sheetMemory.set(projectId, { adjustment, editing, pending });
+  }, [projectId, adjustment, editing, pending]);
+
+  // El aviso de trabajo sin guardar desaparece al resolverlo.
+  useEffect(() => {
+    if (!unsaved) setPanelMsg((current) => (current === UNSAVED_EDIT || current === UNSAVED_PROPOSAL ? null : current));
+  }, [unsaved]);
 
   // El diálogo de [DATO] se abre y cierra con el estado.
   useEffect(() => {
@@ -188,10 +207,15 @@ export function PromptStudio({ projectId, projectName, baseText, versions, analy
   /**
    * «Terminar»: arma el borrador con las decisiones, la IA lo reescribe como un
    * prompt completo y se guarda como una sola versión nueva (SPEC-UI-001). Si
-   * algo falla no se guarda nada y las decisiones se conservan.
+   * algo falla no se guarda nada y las decisiones se conservan; lo ya reescrito
+   * queda en la hoja como propuesta. No empieza si borraría trabajo sin guardar.
    */
   async function saveDraftVersion() {
     if (!draft) return;
+    if (unsaved) {
+      setPanelMsg(unsaved);
+      return;
+    }
     const preview = await run("preview", "Ordenando tus respuestas…", "sheet", () => previewDraftAction({ projectId, analysisId: draft.analysisId }));
     if (!preview.ok || !preview.data) return;
     const markdown = preview.data.markdown;
@@ -205,7 +229,10 @@ export function PromptStudio({ projectId, projectName, baseText, versions, analy
       const response = await improvePromptAction({ projectId, action: "confirm", expectedVersionNumber: rewritten.data!.sourceVersionNumber, content: proposal.content });
       return response.ok ? { ok: true, data: response.data as { versionNumber: number } } : response;
     });
-    if (!saved.ok || !saved.data) return;
+    if (!saved.ok || !saved.data) {
+      propose(proposal, rewritten.data.sourceVersionNumber);
+      return;
+    }
     setEditing(null);
     setViewNumber(null);
     setPending(null);
@@ -219,6 +246,11 @@ export function PromptStudio({ projectId, projectName, baseText, versions, analy
   }
 
   async function finishCollect(current: SectionDecision[]) {
+    // Antes de cerrar la recolección: la persona sigue en el mismo paso.
+    if (unsaved) {
+      setPanelMsg(unsaved);
+      return;
+    }
     let latest = current;
     for (const [index, section] of sections.entries()) {
       const decision = latest[index]!;

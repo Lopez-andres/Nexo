@@ -48,6 +48,9 @@ Reproducir la estructura del artefacto sobre las funciones ya construidas: entra
   - mueve a su sección lo que esté mal ubicado;
   - no añade las secciones que el autor omitió (NEXO-PROMPT-006 y 011).
 - Si la reescritura falla, no se guarda nada, las decisiones se conservan y «Escribir el prompt» permite reintentar.
+- Si la reescritura termina pero no se puede guardar (por ejemplo, otra pestaña guardó antes), el texto queda en la hoja como propuesta sin guardar.
+- Con una edición a mano o una propuesta sin guardar en la hoja, Nexo no escribe el prompt: avisa y conserva ese trabajo hasta que la persona lo guarde o lo descarte.
+- Volver a analizar reinicia el panel, no la hoja: se conservan la edición, la propuesta y el ajuste escrito.
 - Cada `Terminar` cuesta una llamada al proveedor configurado.
 - Copiar y descargar usan la versión activa guardada.
 

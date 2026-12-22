@@ -127,6 +127,73 @@ test.describe("recolección y reescritura", () => {
     await expect(versions(page)).toHaveCount(2);
   });
 
+  test("NEXO-UI-010: «Terminar» no borra una edición a mano sin guardar", async ({ page, request }) => {
+    await start(page, "Texto con edición abierta.");
+    await answerUntilLast(page);
+    await button(page, "Editar").click();
+    await editor(page).fill("Mi edición a mano.");
+    await fakeProvider(request, rewrite(REWRITTEN));
+    await button(page, "Terminar").click();
+    await expect(page.getByRole("status").filter({ hasText: "edición a mano sin guardar" })).toBeVisible();
+    await expect(editor(page)).toHaveValue("Mi edición a mano.");
+    await expect(versions(page)).toHaveCount(1);
+
+    await button(page, "Cancelar").click();
+    await expect(page.getByText("edición a mano sin guardar")).toHaveCount(0);
+    await button(page, "Terminar").click();
+    await expect(saved(page, 2)).toBeVisible();
+  });
+
+  test("NEXO-UI-010: «Terminar» no borra una propuesta sin confirmar", async ({ page, request }) => {
+    await start(page, "Texto con propuesta abierta.");
+    await answerUntilLast(page);
+    await fakeProvider(request, rewrite("Propuesta del ajuste.", "Ajuste aplicado."));
+    await page.getByLabel("Ajuste libre").fill("Hazlo más corto");
+    await button(page, "Refinar con este ajuste").click();
+    await expect(page.getByLabel("Contenido propuesto")).toHaveValue("Propuesta del ajuste.");
+    await button(page, "Terminar").click();
+    await expect(page.getByRole("status").filter({ hasText: "propuesta sin guardar" })).toBeVisible();
+    await expect(page.getByLabel("Contenido propuesto")).toHaveValue("Propuesta del ajuste.");
+    await expect(versions(page)).toHaveCount(1);
+  });
+
+  test("NEXO-UI-010: si no se puede guardar lo reescrito, queda en la hoja como propuesta", async ({ page, context, request }) => {
+    await start(page, "Texto con conflicto al guardar.");
+    await answerUntilLast(page);
+    const other = await context.newPage();
+    await other.goto(page.url());
+    // La otra pestaña guarda justo antes de que llegue la confirmación.
+    await page.route("**/prompts/**", async (route) => {
+      if (route.request().postData()?.includes('"action":"confirm"')) {
+        await button(other, "Editar").click();
+        await editor(other).fill("Guardado desde otra pestaña.");
+        await button(other, "Guardar como nueva versión").click();
+        await expect(sheet(other, 2)).toBeVisible();
+      }
+      await route.continue();
+    });
+    await fakeProvider(request, rewrite(REWRITTEN));
+    await button(page, "Terminar").click();
+    await expect(page.getByRole("alert").filter({ hasText: "Tu propuesta sigue disponible" })).toBeVisible();
+    await expect(page.getByLabel("Contenido propuesto")).toHaveValue(`${REWRITTEN}\n`);
+  });
+
+  test("NEXO-UI-016: volver a analizar conserva la edición abierta y el ajuste escrito", async ({ page, request }) => {
+    await start(page, "Texto que se analiza dos veces.");
+    await answerUntilLast(page);
+    await fakeProvider(request, rewrite(REWRITTEN));
+    await button(page, "Terminar").click();
+    await expect(saved(page, 2)).toBeVisible();
+    await page.getByLabel("Ajuste libre").fill("Ajuste a medio escribir");
+    await button(page, "Editar").click();
+    await editor(page).fill("Edición sin guardar.");
+    await fakeProvider(request);
+    await button(page, "Analizar v2 de nuevo").click();
+    await expect(page.getByText("Sección 1 de 4 por definir")).toBeVisible();
+    await expect(editor(page)).toHaveValue("Edición sin guardar.");
+    await expect(page.getByLabel("Ajuste libre")).toHaveValue("Ajuste a medio escribir");
+  });
+
   test("NEXO-UI-015: un prompt de más de 12.000 caracteres avisa sin bloquear", async ({ page, request }) => {
     await start(page, "Resumir el artículo.");
     await answerUntilLast(page);
