@@ -67,3 +67,20 @@ describe("Configuración de entorno (NEXO-FOUNDATION-006)", () => {
     );
   });
 });
+
+describe("Proveedor de IA (ADR-007)", () => {
+  it("usa la API de Anthropic por defecto y Claude Code solo si se pide", async () => {
+    const { readAiBackend } = await import("@/config/env");
+    expect(readAiBackend({})).toBe("anthropic");
+    expect(readAiBackend({ AI_PROVIDER: " Anthropic " })).toBe("anthropic");
+    expect(readAiBackend({ AI_PROVIDER: "claude-code" })).toBe("claude-code");
+    expect(() => readAiBackend({ AI_PROVIDER: "otro" })).toThrow(/AI_PROVIDER/);
+  });
+
+  it("lee el ejecutable y el modelo de Claude Code", async () => {
+    const { requireClaudeCodeConfiguration } = await import("@/config/env");
+    expect(requireClaudeCodeConfiguration({})).toEqual({ bin: "claude", model: null });
+    expect(requireClaudeCodeConfiguration({ CLAUDE_CODE_BIN: "/x/claude", CLAUDE_CODE_MODEL: "claude-opus-5-5" })).toEqual({ bin: "/x/claude", model: "claude-opus-5-5" });
+    expect(() => requireClaudeCodeConfiguration({ CLAUDE_CODE_MODEL: "a b" })).toThrow(/CLAUDE_CODE_MODEL/);
+  });
+});

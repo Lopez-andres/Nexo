@@ -5,13 +5,43 @@ import { PromptImprovementService } from "@/application/prompt-improvement-servi
 import { SkillCreatorService } from "@/application/skill-creator-service";
 import type { CurrentOwnerProvider } from "@/domain/ports/current-owner";
 
+import { ConfigurationError, readAiBackend } from "@/config/env";
+import { AiProviderError, type AiProvider } from "@/domain/ports/ai-provider";
+import { PromptAnalyzerError, type PromptAnalyzer } from "@/domain/ports/prompt-analyzer";
+
 import { createAnthropicPromptAnalyzer } from "./ai/anthropic-prompt-analyzer";
 import { createAnthropicAiProvider } from "./ai/anthropic-ai-provider";
+import { createClaudeCodeAiProvider, createClaudeCodePromptAnalyzer } from "./ai/claude-code-adapters";
 import { LocalWorkspaceOwnerProvider } from "./persistence/local-workspace-owner";
 import { getPrismaClient } from "./persistence/prisma-client";
 import { PrismaPromptAnalysisRepository } from "./persistence/prisma-prompt-analysis-repository";
 import { PrismaPromptProjectRepository } from "./persistence/prisma-prompt-project-repository";
 import { PrismaPromptDraftRepository } from "./persistence/prisma-prompt-draft-repository";
+
+/**
+ * Proveedor de IA según `AI_PROVIDER`: API de Anthropic (ADR-004) o el CLI
+ * local de Claude Code para uso personal (ADR-007). Se resuelve en cada
+ * operación, así que abrir la app no exige configuración de IA.
+ */
+function createAiProvider(): AiProvider {
+  let backend;
+  try { backend = readAiBackend(); }
+  catch (error) {
+    if (error instanceof ConfigurationError) throw new AiProviderError("anthropic", false, `La configuración de IA no es válida. ${error.message}`);
+    throw error;
+  }
+  return backend === "claude-code" ? createClaudeCodeAiProvider() : createAnthropicAiProvider();
+}
+
+function createPromptAnalyzer(): PromptAnalyzer {
+  let backend;
+  try { backend = readAiBackend(); }
+  catch (error) {
+    if (error instanceof ConfigurationError) throw new PromptAnalyzerError("configuration", error.message);
+    throw error;
+  }
+  return backend === "claude-code" ? createClaudeCodePromptAnalyzer() : createAnthropicPromptAnalyzer();
+}
 
 /**
  * Raíz de composición del servidor: único lugar donde la aplicación conecta
@@ -29,16 +59,16 @@ export function getPromptDraftService(): PromptDraftService {
 
 /** Creador de skills: solo usa el proveedor de IA; no tiene persistencia (SPEC-SKILL-001). */
 export function getSkillCreatorService(): SkillCreatorService {
-  return new SkillCreatorService(() => createAnthropicAiProvider());
+  return new SkillCreatorService(createAiProvider);
 }
 
 /** Operaciones transitorias de mejora; solo `confirm` escribe una versión. */
 export function getPromptImprovementService(): PromptImprovementService {
-  return new PromptImprovementService(new PrismaPromptProjectRepository(getPrismaClient()), () => createAnthropicAiProvider());
+  return new PromptImprovementService(new PrismaPromptProjectRepository(getPrismaClient()), createAiProvider);
 }
 
 /**
- * Análisis de prompts. El adaptador de Anthropic se crea al analizar: abrir
+ * Análisis de prompts. El adaptador se crea al analizar: abrir
  * un proyecto no exige configuración de IA.
  */
 export function getPromptAnalysisService(): PromptAnalysisService {
@@ -46,7 +76,7 @@ export function getPromptAnalysisService(): PromptAnalysisService {
   return new PromptAnalysisService(
     new PrismaPromptProjectRepository(prisma),
     new PrismaPromptAnalysisRepository(prisma),
-    () => createAnthropicPromptAnalyzer(),
+    createPromptAnalyzer,
   );
 }
 

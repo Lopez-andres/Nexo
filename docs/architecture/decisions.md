@@ -7,6 +7,7 @@ Este archivo es el índice de ADR. Las decisiones no se consolidan aquí sin sep
 - ADR-001 está aprobada: producto por fases con fundación extensible.
 - ADR-002 está aprobada: TypeScript, Next.js, PostgreSQL y Prisma como base inicial.
 - ADR-004 está aprobada: Anthropic API será el primer adaptador real detrás del puerto interno.
+- ADR-007 está aceptada: [proveedor local Claude Code](ADR-007-claude-code-local-provider.md) para uso personal con la suscripción de Andrés.
 - ADR-006 tiene un borrador de opciones sin decisión: [conexiones de proveedor por usuario](ADR-006-provider-connections-draft.md).
 - No hay decisión sobre autenticación, autorización ni despliegue.
 - La arquitectura actual del artefacto es un monolito HTML/CSS/JavaScript dependiente de Claude.
