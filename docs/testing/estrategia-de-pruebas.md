@@ -23,7 +23,7 @@ Cada prueba lleva en su nombre el criterio de aceptación que cubre (`NEXO-…`)
 - `src/domain/**`: 90 % de líneas y 85 % de ramas.
 - `src/application/**`: 90 % de líneas y 75 % de ramas.
 
-Suben cuando se añadan pruebas de interfaz; no se bajan sin decisión explícita.
+Los componentes de pantalla (`src/app/**/*.tsx`) no cuentan: se prueban con Playwright, que no aporta a esta cobertura (decisión de Andrés, 2026-12-22). Los mínimos no se bajan sin decisión explícita.
 
 ## Servidor Anthropic falso
 
@@ -83,4 +83,4 @@ La configuración está en `sonar-project.properties`.
 - **Interfaz sin cubrir:** el borrador guiado (`SPEC-PROMPT-003`), técnicas y variantes completas, accesibilidad automática (axe) y vista móvil.
 - **Proveedor real:** la aceptación de `SPEC-AI-001` y `SPEC-PROMPT-005` necesita una API key local en `.env`.
 - **CI:** ejecutar typecheck, pruebas, cobertura y build en cada pull request.
-- **Cobertura de interfaz en SonarQube:** los componentes de `src/app` se prueban con Playwright, que no aporta a la cobertura de Vitest; por eso el quality gate de código nuevo puede quedar por debajo del 80 %. Hay que decidir si se excluyen de la cobertura o se mide la de Playwright.
+- **Cobertura de interfaz en SonarQube:** los componentes de `src/app` se prueban con Playwright, que no aporta a la cobertura de Vitest; por eso el quality gate de código nuevo puede quedar por debajo del 80 %. Vitest ya los excluye; falta decidir si SonarQube también.
