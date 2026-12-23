@@ -170,4 +170,46 @@ describe("PromptImprovementService", () => {
     await expect(service.rewriteDraft(project.id, "x".repeat(60_001))).rejects.toThrow();
     expect(fake.requests).toHaveLength(0);
   });
+
+  describe("límite de palabras (SPEC-PROMPT-007)", () => {
+    const LINE = "Límite de palabras en la respuesta: 200.";
+    async function setup(baseText: string, content: string) {
+      const projects = new InMemoryPromptProjectRepository();
+      const { project } = await projects.createProject({ ownerId: "owner", name: "P", baseText });
+      const fake = fakeProvider({ content, changeSummary: "s" });
+      return { project, service: new PromptImprovementService(projects, () => fake.provider), request: () => fake.requests[0]!, input: () => JSON.parse(fake.requests[0]!.input) };
+    }
+
+    it("NEXO-PROMPT-705: Terminar repone la línea aunque la IA la olvide, la cambie o la repita", async () => {
+      for (const written of ["## Tarea\n\nResume.", "## Tarea\n\nResume.\n\nLímite de palabras en la respuesta: 90.", `${LINE}\n\n## Tarea\n\nResume.\n\n${LINE}`]) {
+        const { project, service, input } = await setup(`Resume.\n\n${LINE}`, written);
+        const { data } = await service.rewriteDraft(project.id, "## Tarea\n\nResume.");
+        expect(data.content.trim()).toBe(`## Tarea\n\nResume.\n\n${LINE}`);
+        // La IA conoce el número y no ve la línea como parte del original.
+        expect(input().parameters).toEqual({ original: "Resume.", wordLimit: 200 });
+      }
+    });
+
+    it("sin límite activo no añade nada y respeta el que la IA tomó del texto de la persona", async () => {
+      const none = await setup("Resume.", "## Tarea\n\nResume.");
+      expect((await none.service.rewriteDraft(none.project.id, "## Tarea\n\nResume.")).data.content).toBe("## Tarea\n\nResume.\n");
+      expect(none.input().parameters).not.toHaveProperty("wordLimit");
+      const asked = await setup("Resume en 300 palabras como máximo.", "## Tarea\n\nResume.\n\nLímite de palabras en la respuesta: 300.");
+      expect((await asked.service.rewriteDraft(asked.project.id, "## Tarea\n\nResume.")).data.content).toContain("respuesta: 300.");
+    });
+
+    it("NEXO-PROMPT-705: un ajuste conserva el límite, salvo que se pida cambiar la extensión", async () => {
+      const tone = await setup(`Resume.\n\n${LINE}`, "Resume con humor.");
+      expect((await tone.service.adjust(tone.project.id, "Cambia el tono")).data.content).toBe(`Resume con humor.\n\n${LINE}`);
+      expect(tone.input().source).toContain(LINE);
+      expect(tone.request().instructions).toContain("Límite de palabras en la respuesta: 200.");
+      const more = await setup(`Resume.\n\n${LINE}`, "Resume.\n\nLímite de palabras en la respuesta: 500.");
+      expect((await more.service.adjust(more.project.id, "Sube el límite a 500 palabras")).data.content).toContain("respuesta: 500.");
+      // Con el límite vigente como dato, la IA real se negaba a cambiarlo.
+      expect(more.input().parameters).toEqual({ adjustment: "Sube el límite a 500 palabras" });
+      expect(tone.input().parameters).toEqual({ adjustment: "Cambia el tono", wordLimit: 200 });
+      const off = await setup(`Resume.\n\n${LINE}`, "Resume.");
+      expect((await off.service.adjust(off.project.id, "Quita el límite de palabras")).data.content).toBe("Resume.");
+    });
+  });
 });

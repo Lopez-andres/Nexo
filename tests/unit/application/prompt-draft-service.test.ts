@@ -47,13 +47,4 @@ describe("draft service", () => {
     await decide(() => "omitted");
     await expect(service.preview(project.id, analysis.id)).rejects.toThrow(/Incluya al menos una sección/);
   });
-  it("NEXO-PROMPT-321: rechaza un límite inválido y conserva las decisiones", async () => {
-    const { service, project, analysis, decide } = await setup();
-    await decide((key) => key === "task" ? "confirmed" : "omitted");
-    await expect(service.saveSettings(project.id, analysis.id, { maxWords: 5001, excludeStructured: true })).rejects.toThrow(/entero entre 50 y 5000/);
-    await service.saveSettings(project.id, analysis.id, { maxWords: 200, excludeStructured: true });
-    const workspace = await service.getWorkspace(project.id);
-    expect(workspace?.decisions.find((decision) => decision.sectionKey === "task")?.state).toBe("confirmed");
-    expect(workspace?.settings).toEqual({ maxWords: 200, excludeStructured: true });
-  });
 });

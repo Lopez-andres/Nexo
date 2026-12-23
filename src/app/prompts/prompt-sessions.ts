@@ -4,7 +4,7 @@ import { trackAiCall } from "../_components/activity";
 import type { SoundName } from "../_components/sounds";
 import { saveTextAction } from "./actions";
 import { analyzePromptAction } from "./analysis-actions";
-import { previewDraftAction, saveDraftDecisionAction, saveDraftSettingsAction } from "./draft-actions";
+import { previewDraftAction, saveDraftDecisionAction } from "./draft-actions";
 import { improvePromptAction } from "./improvement-actions";
 import { PromptSession, type PromptOperation, type PromptSessionData, type PromptSessionServices } from "./prompt-session";
 
@@ -24,7 +24,6 @@ const services: PromptSessionServices = {
   saveText: (input) => saveTextAction(input).then((result) => { historyChanged = true; return result; }),
   analyze: (projectId) => analyzePromptAction({ projectId }).then((result) => { historyChanged = true; return result; }),
   saveDecision: (projectId, analysisId, decision) => saveDraftDecisionAction({ projectId, analysisId, decision }),
-  saveSettings: (projectId, analysisId, settings) => saveDraftSettingsAction({ projectId, analysisId, settings }),
   preview: (projectId, analysisId) => previewDraftAction({ projectId, analysisId }),
   rewrite: (projectId, draft) => improve({ projectId, action: "rewrite", content: draft }),
   adjust: (projectId, instruction) => improve({ projectId, action: "adjust", instruction }),

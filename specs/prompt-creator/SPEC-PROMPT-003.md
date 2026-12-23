@@ -132,10 +132,10 @@ Una sección `complete` también puede omitirse.
 | NEXO-PROMPT-315 | el usuario hace doble clic en `Generar borrador` | se procesa | se crea una sola versión |
 | NEXO-PROMPT-317 | el usuario escribe más de 4.000 caracteres en una sección | intenta guardar la decisión | se bloquea, se indica el exceso y el texto se conserva |
 | NEXO-PROMPT-318 | el Markdown supera 12.000 caracteres | ve la vista previa | aparece un aviso no bloqueante y puede continuar |
-| NEXO-PROMPT-319 | el usuario fija una extensión de 1000 palabras | se genera el borrador | la sección `format` termina con la frase fija de máximo 1000 palabras en el idioma del análisis |
-| NEXO-PROMPT-320 | no se fija extensión | se genera el borrador | no aparece ninguna instrucción de longitud |
-| NEXO-PROMPT-321 | el usuario introduce un valor fuera de 50–5.000 o no entero | confirma | se rechaza con un mensaje accionable y el resto de decisiones se conserva |
-| NEXO-PROMPT-322 | la excepción de código, JSON y tablas está activa o inactiva | se genera el borrador | la frase de excepción aparece solo cuando está activa |
+| NEXO-PROMPT-319 *(reemplazado por SPEC-PROMPT-007)* | el usuario fija una extensión de 1000 palabras | se genera el borrador | la sección `format` termina con la frase fija de máximo 1000 palabras en el idioma del análisis |
+| NEXO-PROMPT-320 *(reemplazado por SPEC-PROMPT-007)* | no se fija extensión | se genera el borrador | no aparece ninguna instrucción de longitud |
+| NEXO-PROMPT-321 *(reemplazado por SPEC-PROMPT-007)* | el usuario introduce un valor fuera de 50–5.000 o no entero | confirma | se rechaza con un mensaje accionable y el resto de decisiones se conserva |
+| NEXO-PROMPT-322 *(reemplazado por SPEC-PROMPT-007)* | la excepción de código, JSON y tablas está activa o inactiva | se genera el borrador | la frase de excepción aparece solo cuando está activa |
 | NEXO-PROMPT-316 | se inspeccionan dependencias y logs | se ejecuta el flujo completo | no hay llamadas a proveedores de IA ni texto del usuario en los logs, y la presentación no accede a Prisma directamente |
 
 ## Dependencias

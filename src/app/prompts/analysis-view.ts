@@ -14,6 +14,7 @@ export interface AnalysisView {
   /** Revisión del texto que leyó el análisis. */
   readonly sourceRevision: number;
   readonly createdAt: number;
+  readonly language: string;
   readonly sections: readonly SectionView[];
 }
 
@@ -22,6 +23,7 @@ export function toAnalysisView(analysis: PromptAnalysis): AnalysisView {
     id: analysis.id,
     sourceRevision: analysis.sourceRevision,
     createdAt: analysis.createdAt.getTime(),
+    language: analysis.language,
     sections: analysis.sections.map(({ key, status, text, question, options }) => ({ key, status, text, question, options })),
   };
 }

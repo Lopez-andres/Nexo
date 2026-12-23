@@ -9,7 +9,8 @@ de Claude. Las funcionalidades se construyen a partir de especificaciones aproba
 
 - **Prompts** ([SPEC-PROMPT-006](specs/prompt-creator/SPEC-PROMPT-006.md)): la IA analiza tu prompt, pregunta
   lo que falta con opciones y lo escribe. Cada prompt tiene un solo texto, que se guarda solo. Se conservan
-  los últimos 10.
+  los últimos 10. Un control escribe en el prompt el límite de palabras de la respuesta
+  ([SPEC-PROMPT-007](specs/prompt-creator/SPEC-PROMPT-007.md)).
 - **Skills** ([SPEC-SKILL-001](specs/skills-creator/SPEC.md) y [002](specs/skills-creator/SPEC-SKILL-002.md)):
   opciones para cada parte y un `SKILL.md` con las prácticas de Claude Code, Codex, Google Antigravity u otra
   herramienta. No se guarda: se descarga.

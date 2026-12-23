@@ -24,7 +24,7 @@ describe("Acción «Analizar prompt» (SPEC-AI-001)", () => {
       createdAt: new Date(1000), ...parsePromptAnalysisResult(validAnalysisPayload()),
     };
     const result = await handleAnalyzePrompt(serviceThat(async () => ({ analysis, title: "Resumen breve" })), { projectId: randomUUID() });
-    expect(result).toEqual({ ok: true, data: { title: "Resumen breve", analysis: { id: "a1", sourceRevision: 4, createdAt: 1000, sections: analysis.sections } } });
+    expect(result).toEqual({ ok: true, data: { title: "Resumen breve", analysis: { id: "a1", sourceRevision: 4, createdAt: 1000, language: "es", sections: analysis.sections } } });
   });
 
   const failures: [string, unknown, string][] = [

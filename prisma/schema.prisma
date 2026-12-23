@@ -93,6 +93,7 @@ model PromptSectionDecision {
   @@map("prompt_section_decisions")
 }
 
+// Sin uso desde SPEC-PROMPT-007: el límite de palabras es una línea del texto.
 model PromptDraftSettings {
   analysisId String @id @map("analysis_id") @db.Uuid
   analysis PromptAnalysis @relation(fields: [analysisId], references: [id], onDelete: Restrict)

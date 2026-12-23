@@ -41,6 +41,8 @@ Estas decisiones afectan `SPEC-PROMPT-001`. No deben interpretarse como aprobada
 
 **Decisión de Andrés:** B. Mostrar y controlar la extensión como preferencia en palabras. Los tokens siguen siendo un parámetro técnico interno o del proveedor, no el control principal del usuario. Código, JSON y tablas deben tener excepciones explícitas.
 
+**Actualización (2026-12-23):** el control pasa a ser un deslizador de 50 a 1.000 palabras que escribe una línea en el prompt ([SPEC-PROMPT-007](../../specs/prompt-creator/SPEC-PROMPT-007.md)). La excepción de código, JSON y tablas se retira como *(propuesta)*, pendiente de Andrés.
+
 ## D-PR-004 · Razonamiento del modelo
 
 **Pregunta:** ¿Qué reemplaza la opción “pensar paso a paso”?

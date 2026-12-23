@@ -58,6 +58,17 @@ describe("PromptAnalysisService (SPEC-AI-001)", () => {
     expect(await service.getLatestAnalysis(projectId)).toEqual(analysis);
   });
 
+  it("NEXO-PROMPT-707: la IA no recibe la línea del límite de palabras", async () => {
+    const line = "Límite de palabras en la respuesta: 200.";
+    await projects.saveText({ projectId, content: `Resume el artículo.\n\n${line}`, source: "manual" }, 1);
+    expect((await service.analyze(projectId)).analysis.sourceRevision).toBe(2);
+    expect(analyze).toHaveBeenLastCalledWith({ promptText: "Resume el artículo." });
+    // Si no hay nada más, se analiza tal cual en lugar de enviar un texto vacío.
+    await projects.saveText({ projectId, content: line, source: "manual" }, 2);
+    await service.analyze(projectId);
+    expect(analyze).toHaveBeenLastCalledWith({ promptText: line });
+  });
+
   it("NEXO-AI-005: conserva como faltantes o ambiguas las secciones que el modelo no pudo determinar", async () => {
     const { analysis } = await service.analyze(projectId);
     const pending = analysis.sections.filter((s) => s.status !== "complete");

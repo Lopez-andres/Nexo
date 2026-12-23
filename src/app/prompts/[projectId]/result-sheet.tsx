@@ -12,6 +12,7 @@ import { SHORTCUTS, withShortcut } from "../adjust-shortcuts";
 import { createMarkdownDownload } from "../export";
 import type { PromptSession, PromptSessionState, SaveState } from "../prompt-session";
 import { summarizeDecisions } from "../section-labels";
+import { WordLimit } from "./word-limit";
 
 const SAVE_LABELS: Record<SaveState, string> = {
   saved: "Guardado", pending: "Guardando…", saving: "Guardando…", error: "Sin guardar", empty: "Sin guardar", conflict: "Sin guardar",
@@ -38,7 +39,7 @@ export function ResultSheet({ session, state }: { readonly session: PromptSessio
       createDownload={() => createMarkdownDownload(state.text, state.title)}
       status={<span id="save-state" className={styles.saveState} data-s={saveState}>{SAVE_LABELS[saveState]}</span>}
       loading={writing && <LoadingPanel kind={operation.kind === "write" ? "prompts.write" : "prompts.adjust"} startedAt={operation.startedAt} />}
-      footer={<FreeAdjustment session={session} state={state} />}
+      footer={<><WordLimit session={session} state={state} /><FreeAdjustment session={session} state={state} /></>}
     >
       {saveState === "conflict" ? (
         <Banner message={{ kind: "warn", text: "Este prompt cambió en otra pestaña. ¿Con qué texto sigues?" }}>

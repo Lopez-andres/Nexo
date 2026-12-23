@@ -29,7 +29,7 @@ async function createOwner(): Promise<string> {
 
 const createPrompt = (ownerId: string, baseText: string) => repository.createProject({ ownerId, name: baseText, baseText });
 
-/** Prompt con análisis, decisiones y límite de extensión: todo lo que debe desaparecer con él. */
+/** Prompt con análisis, decisiones y ajustes antiguos: todo lo que debe desaparecer con él. */
 async function createFullPrompt(ownerId: string, baseText: string) {
   const { project, text } = await createPrompt(ownerId, baseText);
   const analysis = await analyses.save({
@@ -37,7 +37,7 @@ async function createFullPrompt(ownerId: string, baseText: string) {
     ...parsePromptAnalysisResult(validAnalysisPayload()),
   });
   await drafts.saveDecision(analysis, { sectionKey: "task", state: "confirmed", selectedOptions: [], customText: null, editedText: null });
-  await drafts.saveSettings(analysis, { maxWords: 200, excludeStructured: true });
+  await prisma.promptDraftSettings.create({ data: { analysisId: analysis.id, maxWords: 200 } });
   return { project, analysis };
 }
 
@@ -66,6 +66,21 @@ describe("PrismaPromptProjectRepository: garantías de la base de datos", () => 
       await repository.saveCurrentText({ projectId: project.id, content: `Texto ${revision}`, source: "manual" }, revision);
     }
     expect(await prisma.promptVersion.findMany({ where: { projectId: project.id } })).toMatchObject([{ number: 6, content: "Texto 5" }]);
+  });
+
+  it("NEXO-PROMPT-706: el análisis sigue vigente si solo cambia el límite de palabras", async () => {
+    const { project } = await createFullPrompt(await createOwner(), "Base");
+    const save = (content: string, revision: number) => repository.saveCurrentText({ projectId: project.id, content, source: "manual" }, revision);
+    const sourceRevision = async () => (await analyses.findLatestByProject(project.id))?.sourceRevision;
+    await save("Base\n\nLímite de palabras en la respuesta: 200.", 1);
+    expect(await sourceRevision()).toBe(2);
+    await save("Base", 2);
+    expect(await sourceRevision()).toBe(3);
+    await save("Base corregida", 3);
+    expect(await sourceRevision()).toBe(3);
+    // Ya atrasado, cambiar el límite no lo pone al día.
+    await save("Base corregida\n\nLímite de palabras en la respuesta: 200.", 4);
+    expect(await sourceRevision()).toBe(3);
   });
 
   it("la base impide dos textos con el mismo número en un prompt", async () => {

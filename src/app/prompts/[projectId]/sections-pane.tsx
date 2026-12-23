@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 
-import { MAX_RESPONSE_WORDS, MAX_SECTION_TEXT_LENGTH, MIN_RESPONSE_WORDS, type SectionDecision } from "@/domain/prompt-draft";
+import { MAX_SECTION_TEXT_LENGTH, type SectionDecision } from "@/domain/prompt-draft";
 
 import { Banner } from "../../_components/banner";
 import { LoadingPanel, Spinner } from "../../_components/loading-panel";
@@ -11,7 +11,7 @@ import styles from "../../_components/studio.module.css";
 import type { SectionView } from "../analysis-view";
 import {
   hasSectionChange, isAnalysisStale, nextPending, pendingSections, previousAsked,
-  type LengthFields, type PromptSession, type PromptSessionState,
+  type PromptSession, type PromptSessionState,
 } from "../prompt-session";
 import { SECTION_LABELS } from "../section-labels";
 
@@ -99,7 +99,6 @@ export function SectionsPane({ session, state }: Props) {
           ? <p className={styles.sourceText}>{section.text}</p>
           : <p className={styles.q}>{section.question}</p>}
         <Options section={section} decision={decision} disabled={busy} session={session} />
-        {activeKey === "format" && <ResponseLength length={state.length} disabled={busy} onChange={(length) => session.editLength(length)} />}
         <Banner message={state.panelMessage} />
         {isAnalysisStale(state) && <Banner message={{ kind: "warn", text: "Cambiaste el texto después del análisis. Puedes seguir con estas preguntas o volver a analizarlo." }} />}
         {(state.finished || isAnalysisStale(state)) && (
@@ -166,32 +165,5 @@ function Options({ section, decision, disabled, session }: { readonly section: S
         />
       </div>
     </>
-  );
-}
-
-function ResponseLength({ length, disabled, onChange }: { readonly length: LengthFields; readonly disabled: boolean; readonly onChange: (length: LengthFields) => void }) {
-  return (
-    <details className={styles.details} open={length.maxWords !== "" || undefined}>
-      <summary>Extensión de la respuesta</summary>
-      <div>
-        <label className={styles.lab} htmlFor="max-words">Máximo de palabras (opcional)</label>
-        <input
-          id="max-words"
-          className={styles.input}
-          type="number"
-          min={MIN_RESPONSE_WORDS}
-          max={MAX_RESPONSE_WORDS}
-          value={length.maxWords}
-          onChange={(event) => onChange({ ...length, maxWords: event.target.value })}
-          aria-describedby="max-words-hint"
-          disabled={disabled}
-        />
-        <p id="max-words-hint" className={styles.hint}>Entre {MIN_RESPONSE_WORDS} y {MAX_RESPONSE_WORDS.toLocaleString("es")}. Los modelos cumplen los límites de forma aproximada.</p>
-        <label className={styles.opt}>
-          <input type="checkbox" checked={length.exclude} onChange={(event) => onChange({ ...length, exclude: event.target.checked })} disabled={disabled} />
-          <span>Excluir código, JSON y tablas del conteo</span>
-        </label>
-      </div>
-    </details>
   );
 }

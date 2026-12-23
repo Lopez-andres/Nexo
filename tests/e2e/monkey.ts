@@ -103,7 +103,7 @@ const clickAnywhere: Action = async (page, random) => {
 };
 
 const write: Action = async (page, random) => {
-  const target = await chooseControl(page, random, "textarea, input:not([type=checkbox]):not([type=radio])");
+  const target = await chooseControl(page, random, "textarea, input:not([type=checkbox]):not([type=radio]):not([type=range])");
   if (!target) return "nada donde escribir";
   const text = pick(random, TEXTS);
   await page.mouse.click(target.x, target.y);

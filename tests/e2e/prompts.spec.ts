@@ -474,3 +474,68 @@ test("NEXO-PROMPT-602: si un guardado llega mientras se recarga, aparece el text
   await expect(saveState(page)).toHaveText("Guardado");
   await expect(page.getByText(OTHER_TAB)).toHaveCount(0);
 });
+
+test.describe("límite de palabras de la respuesta (SPEC-PROMPT-007)", () => {
+  const limitSwitch = (page: Page) => page.getByRole("switch", { name: "Límite de palabras" });
+  const limitSlider = (page: Page) => page.getByRole("slider", { name: "Máximo de palabras en la respuesta" });
+  const line = (limit: number) => `Límite de palabras en la respuesta: ${limit}.`;
+
+  test("NEXO-PROMPT-701 a 704, 706 y 708: se activa, se mueve y se quita con el teclado, sin la IA", async ({ page, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await start(page, "Resumir el artículo.");
+    await expect(limitSwitch(page)).not.toBeChecked();
+    await expect(limitSlider(page)).toBeDisabled();
+
+    await limitSwitch(page).focus();
+    await page.keyboard.press("Space");
+    await expect(sheet(page)).toHaveValue(`Resumir el artículo.\n\n${line(200)}`);
+    await page.keyboard.press("Tab");
+    await expect(limitSlider(page)).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    await expect(limitSlider(page)).toHaveAttribute("aria-valuetext", "250 palabras");
+    await page.keyboard.press("End");
+    await expect(sheet(page)).toHaveValue(`Resumir el artículo.\n\n${line(1000)}`);
+    await page.keyboard.press("Home");
+    await expect(sheet(page)).toHaveValue(`Resumir el artículo.\n\n${line(50)}`);
+    expect(await pageFits(page)).toBe(true);
+    await button(page, "Copiar").click();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`Resumir el artículo.\n\n${line(50)}`);
+    await expect(saveState(page)).toHaveText("Guardado");
+    await expect(page.getByText("Cambiaste el texto después del análisis")).toHaveCount(0);
+
+    // Sigue al recargar, y lo escrito a mano también mueve el control.
+    await page.reload();
+    await expect(limitSlider(page)).toHaveValue("50");
+    await expect(page.getByText("Cambiaste el texto después del análisis")).toHaveCount(0);
+    await sheet(page).fill(`Resumir el artículo.\n\n${line(700)}`);
+    await expect(limitSlider(page)).toHaveValue("700");
+
+    await limitSwitch(page).uncheck();
+    await expect(sheet(page)).toHaveValue("Resumir el artículo.");
+    await expect(page.getByText("Sin límite")).toBeVisible();
+    await limitSwitch(page).check();
+    await expect(limitSlider(page)).toHaveValue("700");
+  });
+
+  test("NEXO-PROMPT-705: Terminar y Ajuste libre conservan la línea, y Deshacer la devuelve", async ({ page, request }) => {
+    await start(page, "Resumir el artículo.");
+    await limitSwitch(page).check();
+    await answerUntilLast(page);
+    await fakeProvider(request, { ...rewrite(REWRITTEN), delayMs: 600 });
+    await button(page, "Terminar").click();
+    await expect(limitSwitch(page)).toBeDisabled();
+    await expect(sheet(page)).toHaveValue(`${REWRITTEN}\n\n${line(200)}\n`);
+    await expect(limitSwitch(page)).toBeEnabled();
+
+    await fakeProvider(request, rewrite("Prompt breve."));
+    await button(page, "Más corto").click();
+    await button(page, "Aplicar").click();
+    await expect(sheet(page)).toHaveValue(`Prompt breve.\n\n${line(200)}`);
+    await limitSwitch(page).uncheck();
+    await expect(sheet(page)).toHaveValue("Prompt breve.");
+    await button(page, "Deshacer").click();
+    await expect(sheet(page)).toHaveValue(`${REWRITTEN}\n\n${line(200)}\n`);
+    await expect(limitSwitch(page)).toBeChecked();
+  });
+});

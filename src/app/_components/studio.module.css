@@ -1065,6 +1065,133 @@
   border-top: 1px solid var(--line);
 }
 
+/* Límite de palabras: interruptor, deslizador y valor en una fila */
+.wordLimit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 14px;
+  padding: 6px 0 8px;
+}
+
+.wordLimit .hint {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+/* En pantallas bajas manda «Resumen del paso»: la nota sigue para el lector de pantalla */
+@media (min-width: 980px) and (max-height: 780px) {
+  .wordLimit .hint {
+    display: none;
+  }
+}
+
+.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.switch input {
+  position: relative;
+  flex: none;
+  width: 38px;
+  height: 22px;
+  margin: 0;
+  border: 1.5px solid color-mix(in srgb, var(--ink) 55%, transparent);
+  border-radius: 999px;
+  background: var(--bg);
+  appearance: none;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.switch input::before {
+  content: "";
+  position: absolute;
+  top: 2.5px;
+  left: 3px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ink) 70%, transparent);
+  transition: transform 0.2s ease;
+}
+
+.switch input:checked {
+  border-color: var(--teal);
+  background: var(--teal);
+}
+
+.switch input:checked::before {
+  background: var(--panel);
+  transform: translateX(15px);
+}
+
+.switch:has(input:disabled),
+.switch input:disabled,
+.range:disabled {
+  cursor: default;
+}
+
+.switch:has(input:disabled),
+.range:disabled {
+  opacity: 0.55;
+}
+
+.range {
+  flex: 1 1 140px;
+  min-width: 0;
+  height: 28px;
+  margin: 0;
+  background: transparent;
+  appearance: none;
+  cursor: pointer;
+}
+
+/* --fill lo pone el componente: la parte ya recorrida */
+.range::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--teal) var(--fill), color-mix(in srgb, var(--ink) 30%, transparent) var(--fill));
+}
+
+.range::-moz-range-track {
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--teal) var(--fill), color-mix(in srgb, var(--ink) 30%, transparent) var(--fill));
+}
+
+.range::-webkit-slider-thumb {
+  width: 20px;
+  height: 20px;
+  margin-top: -7px;
+  border: 2px solid var(--panel);
+  border-radius: 50%;
+  background: var(--teal-ink);
+  appearance: none;
+}
+
+.range::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--panel);
+  border-radius: 50%;
+  background: var(--teal-ink);
+}
+
+.wordLimitValue {
+  min-width: 7.2em;
+  color: var(--teal-ink);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-align: right;
+}
+
 .toolRow {
   display: flex;
   flex-wrap: wrap;

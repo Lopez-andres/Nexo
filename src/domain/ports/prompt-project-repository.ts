@@ -18,6 +18,9 @@ export interface ProjectWithText {
  * - cada prompt tiene un solo texto vigente: `saveCurrentText` lo reemplaza y
  *   sube su `revision` en uno. Si `expectedRevision` ya no es la vigente, lanza
  *   `PromptTextConflictError` y no cambia nada;
+ * - si al guardar solo cambia el límite de palabras, el análisis de esa revisión
+ *   pasa a la nueva: sigue vigente (NEXO-PROMPT-706). La implementación en
+ *   memoria no guarda análisis, así que lo comprueba la prueba de integración;
  * - guardar el texto o registrar actividad mueve el prompt al principio del
  *   historial; leer o renombrar, no;
  * - `baseText` nunca cambia: es el prompt original;

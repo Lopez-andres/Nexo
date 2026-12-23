@@ -5,6 +5,7 @@ import type { PromptProjectRepository } from "@/domain/ports/prompt-project-repo
 import { parseAnalyzerOutput, type PromptAnalysis } from "@/domain/prompt-analysis";
 import type { PromptProjectId } from "@/domain/prompt-project";
 import { parsePromptTitle } from "@/domain/prompt-title";
+import { withoutWordLimit } from "@/domain/response-word-limit";
 
 export interface AnalyzedPrompt {
   readonly analysis: PromptAnalysis;
@@ -34,8 +35,10 @@ export class PromptAnalysisService {
     const text = project && await this.projects.findCurrentText(projectId);
     if (!project || !text) throw new PromptProjectNotFoundError(projectId);
 
+    // El límite de palabras se ajusta aparte: la IA no pregunta por él (NEXO-PROMPT-707).
+    const promptText = withoutWordLimit(text.content);
     const analyzer = this.analyzerFactory();
-    const output = await analyzer.analyze({ promptText: text.content });
+    const output = await analyzer.analyze({ promptText: promptText.trim() ? promptText : text.content });
     const { title: rawTitle, result } = parseAnalyzerOutput(output.payload);
 
     const analysis = await this.analyses.save({

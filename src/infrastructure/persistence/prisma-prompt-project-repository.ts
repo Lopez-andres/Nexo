@@ -2,6 +2,7 @@ import { PromptProjectNotFoundError, PromptTextConflictError } from "@/domain/er
 import type { ProjectWithText, PromptProjectRepository } from "@/domain/ports/prompt-project-repository";
 import { MAX_SAVED_PROMPTS, type NewPromptProject, type PromptProject, type PromptProjectId } from "@/domain/prompt-project";
 import { FIRST_REVISION, type CurrentPromptText, type PromptTextSource, type PromptTextUpdate } from "@/domain/prompt-text";
+import { onlyWordLimitChanged } from "@/domain/response-word-limit";
 import {
   PromptVersionSource as DbTextSource,
   type Prisma,
@@ -123,10 +124,16 @@ export class PrismaPromptProjectRepository implements PromptProjectRepository {
       const current = await tx.promptVersion.findFirst({
         where: { projectId: input.projectId },
         orderBy: { number: "desc" },
-        select: { id: true, number: true },
+        select: { id: true, number: true, content: true },
       });
       if (current?.number !== expectedRevision) throw new PromptTextConflictError();
       await tx.promptProject.update({ where: { id: input.projectId }, data: { updatedAt: new Date() } });
+      if (onlyWordLimitChanged(current.content, input.content)) {
+        await tx.promptAnalysis.updateMany({
+          where: { projectId: input.projectId, sourceNumber: expectedRevision },
+          data: { sourceNumber: expectedRevision + 1 },
+        });
+      }
       return tx.promptVersion.update({
         where: { id: current.id },
         data: { number: expectedRevision + 1, content: input.content, source: SOURCE_TO_DB[input.source] },

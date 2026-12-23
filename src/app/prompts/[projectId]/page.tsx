@@ -45,7 +45,6 @@ export default async function PromptPage({
         text: { content: text.content, revision: text.revision, source: text.source },
         analysis: workspace && toAnalysisView(workspace.analysis),
         decisions: workspace?.decisions ?? [],
-        settings: workspace?.settings ?? null,
       }}
     />
   );

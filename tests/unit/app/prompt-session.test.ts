@@ -13,12 +13,12 @@ import { MAX_PROMPT_TEXT_LENGTH } from "@/domain/prompt-text";
 import { validAnalysisPayload } from "../../support/analysis-fixtures";
 
 const analysisView = (id = "a1", sourceRevision = 1, createdAt = 1): AnalysisView =>
-  ({ id, sourceRevision, createdAt, sections: parsePromptAnalysisResult(validAnalysisPayload()).sections });
+  ({ id, sourceRevision, createdAt, language: "es", sections: parsePromptAnalysisResult(validAnalysisPayload()).sections });
 
 function data(overrides: Partial<PromptSessionData> = {}): PromptSessionData {
   const analysis = overrides.analysis === undefined ? analysisView() : overrides.analysis;
   return {
-    projectId: "p1", title: "Resumen", text: { content: "Base", revision: 1, source: "manual" }, settings: null,
+    projectId: "p1", title: "Resumen", text: { content: "Base", revision: 1, source: "manual" },
     decisions: analysis?.sections.map((section) => pendingDecision(section.key)) ?? [],
     ...overrides, analysis,
   };
@@ -37,7 +37,6 @@ function fakeServices(initial: SavedText = { content: "Base", revision: 1, sourc
     }),
     analyze: vi.fn(async (_projectId: string) => ({ ok: true as const, data: { title: "Título nuevo", analysis: analysisView("a2", store.revision, 2) } })) as unknown as ReturnType<typeof vi.fn<PromptSessionServices["analyze"]>>,
     saveDecision: vi.fn<PromptSessionServices["saveDecision"]>(async () => ({ ok: true, data: undefined })),
-    saveSettings: vi.fn<PromptSessionServices["saveSettings"]>(async () => ({ ok: true, data: undefined })),
     preview: vi.fn<PromptSessionServices["preview"]>(async () => ({ ok: true, data: { markdown: "## Tarea\n\nBorrador", warning: false } })),
     rewrite: vi.fn<PromptSessionServices["rewrite"]>(async () => proposal("Escrito por la IA")),
     adjust: vi.fn<PromptSessionServices["adjust"]>(async () => proposal("Ajustado")),
@@ -324,20 +323,6 @@ describe("llamadas a la IA", () => {
     expect(session.getState().savedDecisions[0]!.selectedOptions).toEqual(["Editor"]);
   });
 
-  it("un límite de extensión inválido no llama a la IA y se corrige en Formato", async () => {
-    const { services } = fakeServices();
-    const session = new PromptSession(data(), services);
-    session.editLength({ maxWords: "5", exclude: true });
-    services.saveSettings.mockResolvedValueOnce({ ok: false, message: "Escribe un entero entre 50 y 5000." });
-    await finish(session);
-    expect(services.rewrite).not.toHaveBeenCalled();
-    expect(session.getState()).toMatchObject({ activeKey: "format", operation: null });
-    session.editLength({ maxWords: "200", exclude: true });
-    await session.step("next");
-    expect(services.saveSettings).toHaveBeenLastCalledWith("p1", "a1", { maxWords: 200, excludeStructured: true });
-    expect(session.getState().finished).toBe(true);
-  });
-
   it("volver a analizar empieza las preguntas de nuevo y conserva el texto", async () => {
     const { services } = fakeServices();
     const session = new PromptSession(data(), services);
@@ -352,5 +337,72 @@ describe("llamadas a la IA", () => {
     const { services } = fakeServices();
     expect(new PromptSession(data({ text: { content: "x", revision: 2, source: "guided" } }), services).getState().finished).toBe(true);
     expect(new PromptSession(data({ text: { content: "x", revision: 2, source: "manual" } }), services).getState().finished).toBe(false);
+  });
+});
+
+describe("límite de palabras de la respuesta (SPEC-PROMPT-007)", () => {
+  const LINE = "Límite de palabras en la respuesta: 200.";
+
+  it("NEXO-PROMPT-701 a 703: escribe, cambia y quita la línea sin llamar a la IA", async () => {
+    const { services, store } = fakeServices();
+    const session = new PromptSession(data(), services);
+    session.setWordLimit(200);
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+    expect(store.content).toBe(`Base\n\n${LINE}`);
+    session.setWordLimit(650);
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+    expect(store.content).toBe("Base\n\nLímite de palabras en la respuesta: 650.");
+    session.setWordLimit(null);
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+    expect(store.content).toBe("Base");
+    expect(services.track).not.toHaveBeenCalled();
+  });
+
+  it("NEXO-PROMPT-706: cambiar solo el límite no deja atrás el análisis; cambiar el texto, sí", async () => {
+    const { services } = fakeServices();
+    const session = new PromptSession(data(), services);
+    session.setWordLimit(200);
+    await session.flush();
+    session.setWordLimit(300);
+    await session.flush();
+    expect(session.getState()).toMatchObject({ revision: 3, analysis: { sourceRevision: 3 } });
+    expect(isAnalysisStale(session.getState())).toBe(false);
+    session.edit(`Otra base\n\n${LINE}`);
+    await session.flush();
+    expect(isAnalysisStale(session.getState())).toBe(true);
+    // Ya atrasado, mover el límite no lo disimula.
+    session.setWordLimit(400);
+    await session.flush();
+    expect(isAnalysisStale(session.getState())).toBe(true);
+  });
+
+  it("tras terminar, cambiar el límite conserva el estado de terminado", async () => {
+    const { services, store } = fakeServices();
+    const session = new PromptSession(data(), services);
+    await finish(session);
+    session.setWordLimit(100);
+    await session.flush();
+    expect(session.getState().finished).toBe(true);
+    expect(store).toMatchObject({ source: "guided", content: "Escrito por la IA\n\nLímite de palabras en la respuesta: 100." });
+  });
+
+  it("no hace nada con el texto vacío ni mientras la IA escribe, y respeta el idioma", async () => {
+    const { services } = fakeServices();
+    const empty = new PromptSession(data({ text: { content: "  ", revision: 1, source: "manual" } }), services);
+    empty.setWordLimit(200);
+    expect(empty.getState().text).toBe("  ");
+
+    const session = new PromptSession(data({ analysis: { ...analysisView(), language: "en" } }), services);
+    let release = () => {};
+    services.adjust.mockImplementationOnce(async () => { await new Promise<void>((resolve) => { release = resolve; }); return { ok: false, message: "No" }; });
+    session.setAdjustment("Más corto");
+    const adjusting = session.adjust();
+    session.setWordLimit(200);
+    expect(session.getState().text).toBe("Base");
+    await vi.advanceTimersByTimeAsync(0);
+    release();
+    await adjusting;
+    session.setWordLimit(200);
+    expect(session.getState().text).toBe("Base\n\nWord limit for the response: 200.");
   });
 });

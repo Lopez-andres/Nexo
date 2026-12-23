@@ -1,10 +1,10 @@
 import { PROMPT_SECTION_KEYS, type PromptSectionKey } from "@/domain/prompt-analysis";
 import {
-  DRAFT_WARNING_LENGTH, pendingDecision, sectionChangeInstruction, validateResponseLengthSetting, validateSectionDecision,
-  type ResponseLengthSetting, type SectionDecision,
+  DRAFT_WARNING_LENGTH, isSpanish, pendingDecision, sectionChangeInstruction, validateSectionDecision, type SectionDecision,
 } from "@/domain/prompt-draft";
 import type { PromptProposal } from "@/domain/prompt-improvement";
 import { MAX_PROMPT_TEXT_LENGTH, type PromptTextSource } from "@/domain/prompt-text";
+import { onlyWordLimitChanged, withWordLimit } from "@/domain/response-word-limit";
 
 import type { AnalyzeResult } from "./analysis-handlers";
 import type { AnalysisView, SectionView } from "./analysis-view";
@@ -25,8 +25,6 @@ export const AUTOSAVE_DELAY_MS = 1000;
 export type SaveState = "saved" | "pending" | "saving" | "error" | "empty" | "conflict";
 export type PromptOperation = "analyze" | "write" | "adjust";
 export interface Message { readonly kind: "error" | "warn" | "ok"; readonly text: string }
-/** Límite de extensión tal como se escribe en el campo. */
-export interface LengthFields { readonly maxWords: string; readonly exclude: boolean }
 
 export interface PromptSessionData {
   readonly projectId: string;
@@ -34,7 +32,6 @@ export interface PromptSessionData {
   readonly text: SavedText;
   readonly analysis: AnalysisView | null;
   readonly decisions: readonly SectionDecision[];
-  readonly settings: ResponseLengthSetting | null;
 }
 
 interface Undo {
@@ -56,8 +53,6 @@ export interface PromptSessionState {
   readonly analysis: AnalysisView | null;
   readonly decisions: readonly SectionDecision[];
   readonly savedDecisions: readonly SectionDecision[];
-  readonly length: LengthFields;
-  readonly savedLength: LengthFields;
   readonly activeKey: PromptSectionKey;
   readonly lastResolved: PromptSectionKey | null;
   /** La IA ya escribió el prompt con las respuestas de este análisis. */
@@ -78,7 +73,6 @@ export interface PromptSessionServices {
   saveText(input: { projectId: string; content: string; source: PromptTextSource; expectedRevision: number }): Promise<SaveResult>;
   analyze(projectId: string): Promise<AnalyzeResult>;
   saveDecision(projectId: string, analysisId: string, decision: SectionDecision): Promise<DraftResult<void>>;
-  saveSettings(projectId: string, analysisId: string, settings: ResponseLengthSetting): Promise<DraftResult<void>>;
   preview(projectId: string, analysisId: string): Promise<DraftResult<{ markdown: string; warning: boolean }>>;
   rewrite(projectId: string, draft: string): Promise<ImproveResult>;
   adjust(projectId: string, instruction: string): Promise<ImproveResult>;
@@ -91,15 +85,6 @@ const GENERIC_FAILURE = "No se pudo completar la acción. Lo que escribiste sigu
 const CONFLICT_FIRST = "Este prompt cambió en otra pestaña. Elige en la hoja con qué texto seguir antes de continuar.";
 const LONG_TEXT = "El prompt supera los 12.000 caracteres: los textos largos pueden diluir las instrucciones.";
 
-const lengthFields = (settings: ResponseLengthSetting | null): LengthFields => ({
-  maxWords: settings?.maxWords?.toString() ?? "",
-  exclude: settings?.excludeStructured ?? true,
-});
-const parseLength = (length: LengthFields): ResponseLengthSetting => ({
-  maxWords: length.maxWords.trim() ? Number(length.maxWords) : null,
-  excludeStructured: length.exclude,
-});
-const sameLength = (a: LengthFields, b: LengthFields) => a.maxWords.trim() === b.maxWords.trim() && a.exclude === b.exclude;
 const clean = (value: string | null) => value?.trim() || null;
 const isFinished = (text: SavedText, analysis: AnalysisView | null) =>
   text.source === "guided" && analysis !== null && text.revision > analysis.sourceRevision;
@@ -148,7 +133,6 @@ export function hasSectionChange(state: PromptSessionState): boolean {
   const decision = state.decisions[index];
   const saved = state.savedDecisions[index];
   if (!section || !decision || !saved) return false;
-  if (state.activeKey === "format" && !sameLength(state.length, state.savedLength)) return true;
   return isEdited(decision, saved) && !sameDecision(resolveDecision(section, decision), saved);
 }
 
@@ -225,6 +209,12 @@ export class PromptSession {
     this.scheduleSave();
   }
 
+  /** Escribe, cambia o quita la línea del límite de palabras de la respuesta (SPEC-PROMPT-007). */
+  setWordLimit(limit: number | null): void {
+    const { text, analysis } = this.state;
+    if (text.trim()) this.edit(withWordLimit(text, limit, !analysis || isSpanish(analysis.language)));
+  }
+
   /** Guarda ya lo pendiente. `true` si la base tiene exactamente lo que se ve. */
   flush(): Promise<boolean> {
     if (this.timer) clearTimeout(this.timer);
@@ -286,8 +276,11 @@ export class PromptSession {
         return this.failSave("error", SAVE_FAILURE_MESSAGE);
       }
       if (result.ok) {
+        const { analysis, revision } = this.state;
+        // Igual que en la base: cambiar solo el límite no deja atrás el análisis (NEXO-PROMPT-706).
+        const follows = analysis?.sourceRevision === revision && onlyWordLimitChanged(this.savedText, text);
         this.savedText = text;
-        this.set({ revision: result.data.revision });
+        this.set({ revision: result.data.revision, ...(follows ? { analysis: { ...analysis, sourceRevision: result.data.revision } } : {}) });
       } else if (result.kind === "conflict") {
         if (result.current.content === this.state.text) {
           // La otra pestaña guardó lo mismo: no hay nada que elegir.
@@ -318,10 +311,6 @@ export class PromptSession {
     this.set({ decisions: this.state.decisions.map((item) => (item.sectionKey === activeKey ? { ...item, ...update } : item)) });
   }
 
-  editLength(length: LengthFields): void {
-    if (!this.isBusy()) this.set({ length });
-  }
-
   /** «Siguiente», «Omitir» o «Terminar»: guarda la respuesta y avanza a lo que falta. */
   async step(action: "next" | "skip"): Promise<void> {
     if (this.isBusy() || !this.state.analysis) return;
@@ -343,17 +332,12 @@ export class PromptSession {
     if (this.isBusy() || !this.state.analysis) return;
     const { section, decision, saved: previous } = this.current();
     const next = action === "omit" ? omitted(section.key) : resolveDecision(section, decision);
-    const lengthChanged = section.key === "format" && !sameLength(this.state.length, this.state.savedLength);
     await this.run("adjust", "panel", async () => {
       validateSectionDecision(section, next);
-      const settings = parseLength(this.state.length);
-      if (lengthChanged) validateResponseLengthSetting(settings);
-      const instruction = sectionChangeInstruction({
-        label: SECTION_LABELS[section.key], section, decision: next, ...(lengthChanged ? { settings } : {}),
-      });
+      const instruction = sectionChangeInstruction({ label: SECTION_LABELS[section.key], section, decision: next });
       const result = await this.services.adjust(this.projectId, instruction);
       if (!result.ok) return result.message;
-      if (await this.saveDecision(next) && lengthChanged) await this.saveLength();
+      await this.saveDecision(next);
       await this.applyProposal(result.data, this.state.finished, previous);
       return null;
     });
@@ -376,17 +360,6 @@ export class PromptSession {
     return true;
   }
 
-  private async saveLength(): Promise<boolean> {
-    const { length } = this.state;
-    const result = await this.attempt(() => this.services.saveSettings(this.projectId, this.state.analysis!.id, parseLength(length)));
-    if (!result.ok) {
-      this.set({ panelMessage: { kind: "error", text: result.message }, activeKey: "format" });
-      return false;
-    }
-    this.set({ savedLength: length });
-    return true;
-  }
-
   // ---------- Llamadas a la IA ----------
 
   analyze(): Promise<void> {
@@ -396,7 +369,7 @@ export class PromptSession {
       const { title, analysis } = result.data;
       this.set({
         title,
-        ...this.analysisState({ analysis, decisions: analysis.sections.map((section) => pendingDecision(section.key)), settings: null }),
+        ...this.analysisState({ analysis, decisions: analysis.sections.map((section) => pendingDecision(section.key)) }),
         finished: false, undo: null, changeSummary: null,
       });
       return null;
@@ -414,7 +387,6 @@ export class PromptSession {
         if (saved.state !== "pending" && !isEdited(decision, saved)) continue;
         if (!await this.saveDecision(resolveDecision(section, decision))) return this.state.panelMessage?.text ?? GENERIC_FAILURE;
       }
-      if (!sameLength(this.state.length, this.state.savedLength) && !await this.saveLength()) return this.state.panelMessage?.text ?? GENERIC_FAILURE;
       const preview = await this.services.preview(this.projectId, analysis.id);
       if (!preview.ok) return preview.message;
       const result = await this.services.rewrite(this.projectId, preview.data.markdown);
@@ -496,14 +468,11 @@ export class PromptSession {
     return this.state.operation !== null && this.state.operation.kind !== "analyze";
   }
 
-  private analysisState(data: Pick<PromptSessionData, "analysis" | "decisions" | "settings">) {
-    const length = lengthFields(data.settings);
+  private analysisState(data: Pick<PromptSessionData, "analysis" | "decisions">) {
     const base = { analysis: data.analysis, savedDecisions: data.decisions };
     return {
       ...base,
       decisions: data.decisions,
-      length,
-      savedLength: length,
       activeKey: pendingSections(base)[0] ?? "role" as PromptSectionKey,
       lastResolved: null,
     };
