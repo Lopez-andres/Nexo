@@ -20,6 +20,31 @@ export interface ResponseLengthSetting {
 }
 export const MAX_SECTION_TEXT_LENGTH = 4000;
 export const DRAFT_WARNING_LENGTH = 12000;
+
+const SECTION_HEADINGS = ["rol", "tarea", "audiencia", "contexto", "tono", "formato", "ejemplos", "role", "task", "audience", "context", "tone", "format", "examples"];
+const sectionHeading = (line: string): string | null => {
+  const title = /^#{1,3}\s+(.+?)\s*:?\s*$/.exec(line)?.[1]?.toLowerCase();
+  return title !== undefined && SECTION_HEADINGS.includes(title) ? title : null;
+};
+
+/**
+ * Quita de un prompt reescrito las secciones que el borrador no tenía: las que
+ * el autor omitió no se añaden (NEXO-PROMPT-006 y 011).
+ */
+export function removeSectionsMissingFromDraft(rewritten: string, draft: string): string {
+  const allowed = new Set(draft.split("\n").map(sectionHeading));
+  let fenced = false;
+  let dropping = false;
+  const kept = rewritten.split("\n").filter((line) => {
+    if (line.trimStart().startsWith("```")) fenced = !fenced;
+    else if (!fenced && /^#{1,3}\s/.test(line)) {
+      const heading = sectionHeading(line);
+      dropping = heading !== null && !allowed.has(heading);
+    }
+    return !dropping;
+  });
+  return kept.join("\n").trimEnd() + "\n";
+}
 export const MIN_RESPONSE_WORDS = 50;
 export const MAX_RESPONSE_WORDS = 5000;
 

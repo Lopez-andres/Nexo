@@ -1,16 +1,17 @@
 # Estado operativo actual de Nexo
 
-**Verificado:** 2026-12-14
+**Verificado:** 2026-12-21
 
-- Rama de trabajo `codex/next-001`; sin push ni merge.
+- PR #1 (`feat/prompt-export-and-improvements`) abierto y sin fusionar: exportación, mejoras de prompts (SPEC-PROMPT-005), revisión técnica, SonarQube y pruebas Playwright.
+- Rama `feat/skills-creator`, creada desde la del PR #1: Creador de Agent Skills (SPEC-SKILL-001) implementado por Claude; sin push.
 - La base ejecutable usa Next.js, TypeScript, PostgreSQL y Prisma.
-- Creador de prompts: creación/versionado, análisis Anthropic y borrador guiado implementados; copy/download se construyó en esta rama y queda pendiente la aceptación técnica final de Claude.
-- Análisis Anthropic cubierto por servidor HTTP falso y PostgreSQL; falta aceptación real con API key y revisión visual completa.
-- Creador de Skills está incluido en el producto, pero no está implementado. SPEC-SKILL-001 sigue en propuesta.
-- SPEC-PROMPT-005 y SPEC-EVAL-001 son propuestas con preguntas abiertas.
-- ADR-006 es un borrador de opciones; no hay decisión sobre conexiones por usuario ni almacén de secretos.
+- Creador de prompts: creación y versionado, análisis Anthropic, borrador guiado, exportación y mejoras implementados.
+- Creador de skills: de una idea a un `SKILL.md` descargable para Claude Code, Codex, Gemini u otros; sin persistencia.
+- Toda la IA está probada con un servidor Anthropic falso; falta la aceptación con API key real (SPEC-AI-001, SPEC-PROMPT-005 y SPEC-SKILL-001).
+- SPEC-EVAL-001 es una propuesta con preguntas abiertas.
+- ADR-003 (autenticación), ADR-005 (despliegue) y ADR-006 (conexiones de proveedor) siguen sin decidir.
 - Creador de informes está excluido y SPEC-REPORT-001 está `superseded`.
 - No hay autenticación; el workspace usa propietario local provisional y no debe exponerse públicamente.
-- Verificaciones de esta sesión: typecheck, 243 unitarias, 50 integración contra PostgreSQL y build aprobados.
+- Verificaciones del 2026-12-21 en `feat/skills-creator`: typecheck, 459 pruebas unitarias y de integración, 22 de Playwright y build aprobados.
 
 Fuentes de verdad: `docs/product/context.md`, `docs/audit/repo-audit-2026-12.md`, `specs/README.md` y las especificaciones enlazadas. Esta memoria es solo un índice breve y puede quedarse desactualizada.

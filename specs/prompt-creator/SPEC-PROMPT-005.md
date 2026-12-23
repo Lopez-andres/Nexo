@@ -5,6 +5,8 @@
 **Versión:** 1.0
 **Última actualización:** 2026-12-14
 
+**Cambio posterior (2026-12-22):** [SPEC-UI-001](../ui/SPEC-UI-001.md) retira de la interfaz Diagnóstico, Técnicas y Variantes; queda «Ajuste libre». El dominio, el servicio y las acciones se conservan y sus criterios se prueban sin interfaz.
+
 ## Relación con otras especificaciones
 
 - Se apoya en `SPEC-PROMPT-002` para versiones y guardado.

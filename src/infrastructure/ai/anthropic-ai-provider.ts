@@ -14,7 +14,7 @@ export const MAX_OUTPUT_TOKENS = 20_000;
 const REQUEST_TIMEOUT_MS = 300_000;
 
 function logFailure(kind: string, detail: string): void {
-  console.error(`[ai] mejora de prompt falló (${kind}; ${detail}).`);
+  console.error(`[ai] solicitud al proveedor falló (${kind}; ${detail}).`);
 }
 
 function normalizeProviderError(error: unknown): AiProviderError {

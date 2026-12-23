@@ -29,4 +29,14 @@ describe("acciones de mejora de prompt", () => {
     expect(await handleImprovementAction(() => service, { projectId: "p", action: "variants", count: 5 }))
       .toEqual({ ok: false, message: expect.stringContaining("menos variantes") });
   });
+
+  it("reescribe el borrador solo con un texto válido", async () => {
+    const rewriteDraft = vi.fn().mockResolvedValue({ sourceVersionNumber: 2, data: { content: "c", changeSummary: "s" } });
+    const service = { rewriteDraft } as unknown as PromptImprovementService;
+    expect(await handleImprovementAction(() => service, { projectId: "p", action: "rewrite", content: "## Rol\n\nX" }))
+      .toEqual({ ok: true, data: { sourceVersionNumber: 2, data: { content: "c", changeSummary: "s" } } });
+    expect((await handleImprovementAction(() => service, { projectId: "p", action: "rewrite", content: " " })).ok).toBe(false);
+    expect((await handleImprovementAction(() => service, { projectId: "p", action: "rewrite", content: 5 })).ok).toBe(false);
+    expect(rewriteDraft).toHaveBeenCalledTimes(1);
+  });
 });

@@ -84,7 +84,7 @@ Si usas otro PostgreSQL, crea dos bases y ajusta las URL de `.env`.
 ```bash
 docker compose up -d --wait db   # si usas la base local
 npm run db:deploy                # aplica las migraciones a DATABASE_URL
-npm run dev                      # http://localhost:3000
+npm run dev                      # http://localhost:3000 (solo desde este equipo)
 ```
 
 La aplicación también inicia sin base de datos. En ese caso la salud lo indica como

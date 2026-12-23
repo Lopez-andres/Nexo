@@ -6,6 +6,14 @@ export interface ProjectWithInitialVersion {
   readonly initialVersion: PromptVersion;
 }
 
+/** Resumen de un proyecto para la lista de recientes (SPEC-UI-001). */
+export interface RecentPromptProject {
+  readonly project: PromptProject;
+  readonly versionCount: number;
+  /** Fecha de la versión más reciente, o de creación si no tiene versiones. */
+  readonly lastActivityAt: Date;
+}
+
 /**
  * Puerto de persistencia de proyectos de prompt.
  *
@@ -19,7 +27,9 @@ export interface ProjectWithInitialVersion {
  * - las versiones son inmutables: el puerto no ofrece operaciones para
  *   editarlas ni borrarlas;
  * - crear versiones no modifica `baseText` del proyecto;
- * - `listVersions` devuelve las versiones en orden ascendente de número.
+ * - `listVersions` devuelve las versiones en orden ascendente de número;
+ * - `listRecentProjects` devuelve solo proyectos del propietario indicado,
+ *   ordenados por última actividad descendente y limitados a `limit`.
  *
  * Pendiente: cuando exista autenticación, las consultas deberán limitarse al
  * propietario del proyecto.
@@ -32,4 +42,5 @@ export interface PromptProjectRepository {
   appendVersionAfter(input: NewPromptVersion, expectedVersionNumber: number): Promise<PromptVersion>;
   findVersion(projectId: PromptProjectId, number: number): Promise<PromptVersion | null>;
   listVersions(projectId: PromptProjectId): Promise<PromptVersion[]>;
+  listRecentProjects(ownerId: string, limit: number): Promise<RecentPromptProject[]>;
 }

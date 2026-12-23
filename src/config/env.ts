@@ -129,3 +129,43 @@ export function requireAnthropicConfiguration(env: Env = process.env): Anthropic
   }
   return { apiKey, model, baseURL };
 }
+
+/** Vía de acceso a la IA (ADR-004 y ADR-007). */
+export type AiBackend = "anthropic" | "claude-code";
+
+/**
+ * `AI_PROVIDER=claude-code` usa el CLI local de Claude Code con la sesión del
+ * equipo (solo uso personal, ADR-007). Vacío o `anthropic`: API de Anthropic.
+ */
+export function readAiBackend(env: Env = process.env): AiBackend {
+  const value = env.AI_PROVIDER?.trim().toLowerCase();
+  if (!value || value === "anthropic") return "anthropic";
+  if (value === "claude-code") return "claude-code";
+  throw new ConfigurationError(
+    "AI_PROVIDER",
+    "invalid",
+    "La variable AI_PROVIDER solo admite «anthropic» o «claude-code». Corrígela en el `.env` del servidor y reinícialo.",
+  );
+}
+
+export interface ClaudeCodeConfiguration {
+  /** Ruta o nombre del ejecutable `claude`. */
+  readonly bin: string;
+  /** Alias o id de modelo; `null` usa el predeterminado de Claude Code. */
+  readonly model: string | null;
+}
+
+const SAFE_MODEL = /^[A-Za-z0-9._\-[\]]{1,80}$/;
+
+export function requireClaudeCodeConfiguration(env: Env = process.env): ClaudeCodeConfiguration {
+  const bin = env.CLAUDE_CODE_BIN?.trim() || "claude";
+  const model = env.CLAUDE_CODE_MODEL?.trim() || null;
+  if (model !== null && !SAFE_MODEL.test(model)) {
+    throw new ConfigurationError(
+      "CLAUDE_CODE_MODEL",
+      "invalid",
+      "La variable CLAUDE_CODE_MODEL no es un nombre de modelo válido (ej.: sonnet, opus o un id como claude-opus-5-5).",
+    );
+  }
+  return { bin, model };
+}

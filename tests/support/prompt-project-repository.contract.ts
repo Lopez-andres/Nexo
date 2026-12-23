@@ -148,5 +148,23 @@ export function describePromptProjectRepositoryContract(
       expect(await repository.listVersions(project.id)).toEqual([]);
       expect(await repository.listVersions(randomUUID())).toEqual([]);
     });
+
+    it("NEXO-UI-003: lista los proyectos recientes del propietario por última actividad", async () => {
+      const pause = () => new Promise((resolve) => setTimeout(resolve, 5));
+      const first = await repository.createProjectWithInitialVersion({ ownerId, name: "Primero", baseText: "Uno" });
+      await pause();
+      const second = await repository.createProjectWithInitialVersion({ ownerId, name: "Segundo", baseText: "Dos" });
+      await pause();
+      await repository.appendVersion({ projectId: first.project.id, content: "Uno v2", source: "manual" });
+
+      const recent = await repository.listRecentProjects(ownerId, 5);
+      const ids = recent.map((item) => item.project.id);
+      expect(ids.indexOf(first.project.id)).toBeLessThan(ids.indexOf(second.project.id));
+      expect(recent.find((item) => item.project.id === first.project.id)?.versionCount).toBe(2);
+      expect(recent.find((item) => item.project.id === second.project.id)?.versionCount).toBe(1);
+      expect(await repository.listRecentProjects(ownerId, 1)).toHaveLength(1);
+      expect(await repository.listRecentProjects(ownerId, 0)).toEqual([]);
+      expect(await repository.listRecentProjects(randomUUID(), 5)).toEqual([]);
+    });
   });
 }

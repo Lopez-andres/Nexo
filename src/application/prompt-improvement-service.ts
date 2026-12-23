@@ -5,6 +5,7 @@ import {
   parsePromptDiagnosis, parsePromptProposal, parsePromptTechniques, parsePromptVariants,
   parseProviderJson, type PromptFinding, type PromptProposal, type PromptTechnique, type PromptVariant,
 } from "@/domain/prompt-improvement";
+import { removeSectionsMissingFromDraft } from "@/domain/prompt-draft";
 import type { PromptProjectId } from "@/domain/prompt-project";
 
 const JSON_RULES = "Devuelve únicamente JSON válido conforme al formato solicitado. No incluyas razonamiento privado ni texto fuera del JSON.";
@@ -12,6 +13,15 @@ const DIAGNOSIS_INSTRUCTIONS = `${JSON_RULES} Formato: {\"findings\":[{\"severit
 const TECHNIQUE_INSTRUCTIONS = `${JSON_RULES} Formato: {\"techniques\":[{\"id\":\"id-estable\",\"name\":\"nombre\",\"purpose\":\"propósito\",\"instruction\":\"cambio concreto\"}]}. Devuelve como máximo cuatro técnicas aplicables.`;
 const VARIANT_INSTRUCTIONS = `${JSON_RULES} Formato: {\"variants\":[{\"id\":\"id\",\"approach\":\"enfoque\",\"content\":\"prompt completo\"}]}. Devuelve entre dos y cinco variantes completas con enfoques distintos.`;
 const PROPOSAL_INSTRUCTIONS = `${JSON_RULES} Formato: {\"content\":\"prompt completo\",\"changeSummary\":\"resumen breve\"}. Conserva el objetivo y los hechos del prompt; no inventes datos ni solicites razonamiento privado.`;
+const REWRITE_INSTRUCTIONS = `${JSON_RULES} Formato: {\"content\":\"prompt completo\",\"changeSummary\":\"resumen breve\"}.
+Eres experto en prompt engineering. En "source" recibes un borrador ordenado en secciones (Rol, Tarea, Audiencia, Contexto, Tono, Formato, Ejemplos), armado con las respuestas de su autor. En "parameters.original" está el prompt que el autor escribió al principio. Reescribe el borrador como un prompt completo, claro y robusto, listo para pegar en un asistente de IA:
+- Conserva el idioma del borrador, el objetivo y todos los hechos, enlaces, nombres y restricciones. No inventes datos: si falta algo imprescindible, escribe un marcador [DATO: qué falta].
+- Desarrolla cada sección con instrucciones concretas y accionables. Explica el porqué cuando ayude a que el asistente decida mejor.
+- Si algo está en la sección equivocada (por ejemplo, una petición dentro de Ejemplos), muévelo a donde corresponde.
+- Usa encabezados Markdown "## " con los nombres de sección del borrador. Una sección que no está en el borrador fue omitida por el autor: no la añadas ni escribas su contenido dentro de otra. Puedes añadir "## Pasos" o "## Criterios de calidad" si aportan.
+- Conserva cualquier límite de extensión de la respuesta que tenga el borrador.
+- No escribas nada fuera del prompt. En "changeSummary" resume en una o dos frases qué desarrollaste o reorganizaste.`;
+const REWRITE_MIN_OUTPUT_TOKENS = 8000;
 const APPLY_TECHNIQUES_INSTRUCTIONS = `${PROPOSAL_INSTRUCTIONS} Aplica juntas, en una sola reescritura, todas las técnicas seleccionadas. Combina sus instrucciones sin producir una versión por técnica.`;
 
 const str = { type: "string" } as const;
@@ -78,6 +88,16 @@ export class PromptImprovementService {
     return this.run(projectId, PROPOSAL_INSTRUCTIONS, "proposal", parsePromptProposal, { adjustment: instruction.trim() });
   }
 
+  /**
+   * Reescribe con IA el borrador armado con las secciones (SPEC-UI-001). No
+   * guarda nada: la versión se guarda con `confirm`.
+   */
+  async rewriteDraft(projectId: PromptProjectId, draft: string): Promise<ImprovementResult<PromptProposal>> {
+    if (typeof draft !== "string" || !draft.trim() || draft.length > 60_000) throw new Error("invalid_draft");
+    const result = await this.run(projectId, REWRITE_INSTRUCTIONS, "proposal", parsePromptProposal, {}, 1, draft);
+    return { ...result, data: { ...result.data, content: removeSectionsMissingFromDraft(result.data.content, draft) } };
+  }
+
   async confirm(projectId: PromptProjectId, expectedVersionNumber: number, content: string): Promise<number> {
     if (!Number.isInteger(expectedVersionNumber) || expectedVersionNumber < 1 || typeof content !== "string" || !content.trim() || content.length > 60_000) {
       throw new Error("invalid_confirmation");
@@ -98,21 +118,28 @@ export class PromptImprovementService {
     parse: (payload: unknown, source: string) => T,
     parameters: Readonly<Record<string, unknown>> = {},
     copies = 1,
+    /** Texto que se trabaja en lugar de la versión activa (la reescritura del borrador). */
+    sourceOverride?: string,
   ): Promise<ImprovementResult<T>> {
     const project = await this.projects.findProjectById(projectId);
     if (!project) throw new PromptProjectNotFoundError(projectId);
     const active = (await this.projects.listVersions(projectId)).at(-1);
     if (!active) throw new PromptVersionConflictError();
     const provider = this.providerFactory();
-    const maxOutputTokens = estimateOutputTokens(outputKey, active.content.length, copies);
+    const source = sourceOverride ?? active.content;
+    const inputParameters = sourceOverride === undefined ? parameters : { ...parameters, original: active.content };
+    // Reescribir un borrador lo desarrolla: necesita más margen que su longitud.
+    const maxOutputTokens = sourceOverride === undefined
+      ? estimateOutputTokens(outputKey, source.length, copies)
+      : Math.max(REWRITE_MIN_OUTPUT_TOKENS, Math.ceil(source.length) + 1000);
     // Si no cabe, se avisa antes de gastar una llamada que terminaría truncada.
     if (maxOutputTokens > MAX_IMPROVEMENT_OUTPUT_TOKENS) throw new AiOutputLimitError(provider.type);
     const result = await provider.generateText({
       instructions,
-      input: JSON.stringify({ source: active.content, parameters, output: outputKey }),
+      input: JSON.stringify({ source, parameters: inputParameters, output: outputKey }),
       responseSchema: IMPROVEMENT_SCHEMAS[outputKey],
       maxOutputTokens,
     });
-    return { sourceVersionNumber: active.number, data: parse(parseProviderJson(result.text), active.content) };
+    return { sourceVersionNumber: active.number, data: parse(parseProviderJson(result.text), source) };
   }
 }

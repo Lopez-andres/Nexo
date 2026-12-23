@@ -128,8 +128,21 @@ con una API key configurada y repetir la revisión visual completa.
 
 La evidencia actual está en [ai-analysis-validation.md](../../docs/audit/ai-analysis-validation.md).
 
+## Proveedor local para uso personal (ADR-007)
+
+Aprobado por Andrés el 2026-12-22. No cambia el contrato del análisis ni de las operaciones de mejora.
+
+- **NEXO-AI-011:** con `AI_PROVIDER=claude-code`, el análisis, las operaciones de mejora y el creador de skills usan el CLI local `claude` con la sesión del equipo. No exigen `ANTHROPIC_API_KEY`. Sin esa variable, el comportamiento es el de ADR-004.
+- **NEXO-AI-012:** el subproceso:
+  - no recibe credenciales de API;
+  - no tiene herramientas, CLAUDE.md, plugins, hooks ni MCP;
+  - recibe el texto por la entrada estándar;
+  - termina por tiempo límite.
+- **NEXO-AI-013:** si el CLI no existe, no tiene sesión, alcanza el límite de uso o devuelve algo inválido, Nexo muestra el error recuperable correspondiente. No registra contenido del usuario ni salida del CLI.
+- **NEXO-AI-014:** el modo es solo para uso personal y local. No se ofrece a otras personas ni se usan credenciales de claude.ai de terceros.
+
 ## Pendientes
 
 - Definir el modelo por defecto concreto y sus límites de coste.
 - Diseñar `ProviderConnection` persistente para que cada usuario conecte su proveedor.
-- Añadir reescritura como operación separada y versionada.
+- Reescritura como operación separada y versionada: hecha para el borrador guiado (SPEC-UI-001).

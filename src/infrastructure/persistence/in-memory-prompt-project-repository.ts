@@ -4,6 +4,7 @@ import { PromptProjectNotFoundError, PromptVersionConflictError } from "@/domain
 import type {
   ProjectWithInitialVersion,
   PromptProjectRepository,
+  RecentPromptProject,
 } from "@/domain/ports/prompt-project-repository";
 import type { NewPromptProject, PromptProject, PromptProjectId } from "@/domain/prompt-project";
 import { nextVersionNumber, type NewPromptVersion, type PromptVersion } from "@/domain/prompt-version";
@@ -78,5 +79,17 @@ export class InMemoryPromptProjectRepository implements PromptProjectRepository 
 
   async listVersions(projectId: PromptProjectId): Promise<PromptVersion[]> {
     return [...(this.versions.get(projectId) ?? [])];
+  }
+
+  async listRecentProjects(ownerId: string, limit: number): Promise<RecentPromptProject[]> {
+    if (limit < 1) return [];
+    return [...this.projects.values()]
+      .filter((project) => project.ownerId === ownerId)
+      .map((project) => {
+        const versions = this.versions.get(project.id) ?? [];
+        return { project, versionCount: versions.length, lastActivityAt: versions.at(-1)?.createdAt ?? project.createdAt };
+      })
+      .sort((a, b) => b.lastActivityAt.getTime() - a.lastActivityAt.getTime())
+      .slice(0, limit);
   }
 }

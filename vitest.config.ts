@@ -15,10 +15,11 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       include: ["src/**/*.{ts,tsx}"],
-      exclude: ["src/generated/**", "src/**/*.d.ts"],
+      // Los componentes de pantalla se prueban con Playwright, que no aporta a esta cobertura.
+      exclude: ["src/generated/**", "src/**/*.d.ts", "src/app/**/*.tsx"],
       reporter: ["text-summary", "lcov", "html"],
       reportsDirectory: "coverage",
-      // Mínimos actuales: dominio y aplicación concentran las reglas; la UI aún no tiene pruebas de interfaz.
+      // Mínimos actuales: dominio y aplicación concentran las reglas; la interfaz (`.tsx`) se mide con Playwright.
       thresholds: {
         lines: 60,
         "src/domain/**": { lines: 90, branches: 85 },

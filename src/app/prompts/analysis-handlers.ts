@@ -21,7 +21,7 @@ export type AnalyzeResult =
 
 export const ANALYSIS_MESSAGES: Record<AnalysisFailureKind, string> = {
   configuration:
-    "El análisis no está configurado en este servidor. Define ANTHROPIC_API_KEY y ANTHROPIC_MODEL en el .env del servidor y reinícialo. Tu prompt no ha cambiado.",
+    "El análisis no está configurado en este servidor. En el .env define ANTHROPIC_API_KEY y ANTHROPIC_MODEL, o AI_PROVIDER=claude-code con Claude Code instalado y con sesión iniciada; luego reinícialo. Tu prompt no ha cambiado.",
   unavailable:
     "El proveedor de IA no respondió. Tu prompt no ha cambiado: inténtalo de nuevo en unos minutos.",
   invalid_response:

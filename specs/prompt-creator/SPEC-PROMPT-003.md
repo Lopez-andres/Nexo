@@ -4,6 +4,7 @@
 **Prioridad:** alta
 **Versión:** 0.1
 **Última actualización:** 2026-12-06
+**Cambio posterior (2026-12-22):** [SPEC-UI-001](../ui/SPEC-UI-001.md) sustituye, por decisión de Andrés, la vista previa antes de guardar: al terminar, la IA reescribe el borrador y se guarda como versión nueva. El aviso de 12.000 caracteres aparece al guardar. El resto de reglas sigue vigente.
 **Plan técnico y tareas:** [PROMPT-003-brief.md](../../docs/tasks/PROMPT-003-brief.md)
 **Evidencia:** [prompt-draft-validation.md](../../docs/audit/prompt-draft-validation.md)
 
