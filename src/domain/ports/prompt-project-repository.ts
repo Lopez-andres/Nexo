@@ -1,46 +1,41 @@
 import type { NewPromptProject, PromptProject, PromptProjectId } from "../prompt-project";
-import type { NewPromptVersion, PromptVersion } from "../prompt-version";
+import type { CurrentPromptText, PromptTextUpdate } from "../prompt-text";
 
-export interface ProjectWithInitialVersion {
+export interface ProjectWithText {
   readonly project: PromptProject;
-  readonly initialVersion: PromptVersion;
-}
-
-/** Resumen de un proyecto para la lista de recientes (SPEC-UI-001). */
-export interface RecentPromptProject {
-  readonly project: PromptProject;
-  readonly versionCount: number;
-  /** Fecha de la versión más reciente, o de creación si no tiene versiones. */
-  readonly lastActivityAt: Date;
+  readonly text: CurrentPromptText;
 }
 
 /**
- * Puerto de persistencia de proyectos de prompt.
+ * Puerto de persistencia de prompts.
  *
  * Contrato que toda implementación debe cumplir (verificado por
  * `tests/support/prompt-project-repository.contract.ts`):
- * - `createProjectWithInitialVersion` guarda el proyecto y su versión 1 de forma
- *   atómica: la versión usa el texto base exacto y `source = manual`; si algo
- *   falla no queda ni el proyecto ni la versión;
- * - `appendVersion` asigna el siguiente número de forma atómica, empezando en 1,
- *   y lanza `PromptProjectNotFoundError` si el proyecto no existe;
- * - las versiones son inmutables: el puerto no ofrece operaciones para
- *   editarlas ni borrarlas;
- * - crear versiones no modifica `baseText` del proyecto;
- * - `listVersions` devuelve las versiones en orden ascendente de número;
- * - `listRecentProjects` devuelve solo proyectos del propietario indicado,
- *   ordenados por última actividad descendente y limitados a `limit`.
+ * - `createProject` guarda el prompt y su texto de forma atómica y, en la misma
+ *   operación, borra los prompts del propietario que quedan fuera de los
+ *   `MAX_SAVED_PROMPTS` con actividad más reciente, con todos sus datos. Si algo
+ *   falla no se crea ni se borra nada;
+ * - cada prompt tiene un solo texto vigente: `saveCurrentText` lo reemplaza y
+ *   sube su `revision` en uno. Si `expectedRevision` ya no es la vigente, lanza
+ *   `PromptTextConflictError` y no cambia nada;
+ * - si al guardar solo cambia el límite de palabras, el análisis de esa revisión
+ *   pasa a la nueva: sigue vigente (NEXO-PROMPT-706). La implementación en
+ *   memoria no guarda análisis, así que lo comprueba la prueba de integración;
+ * - guardar el texto o registrar actividad mueve el prompt al principio del
+ *   historial; leer o renombrar, no;
+ * - `baseText` nunca cambia: es el prompt original;
+ * - `listRecentProjects` devuelve solo prompts del propietario indicado, por
+ *   última actividad (`updatedAt`) descendente y limitados a `limit`.
  *
  * Pendiente: cuando exista autenticación, las consultas deberán limitarse al
- * propietario del proyecto.
+ * propietario del prompt.
  */
 export interface PromptProjectRepository {
-  createProject(input: NewPromptProject): Promise<PromptProject>;
-  createProjectWithInitialVersion(input: NewPromptProject): Promise<ProjectWithInitialVersion>;
+  createProject(input: NewPromptProject): Promise<ProjectWithText>;
   findProjectById(id: PromptProjectId): Promise<PromptProject | null>;
-  appendVersion(input: NewPromptVersion): Promise<PromptVersion>;
-  appendVersionAfter(input: NewPromptVersion, expectedVersionNumber: number): Promise<PromptVersion>;
-  findVersion(projectId: PromptProjectId, number: number): Promise<PromptVersion | null>;
-  listVersions(projectId: PromptProjectId): Promise<PromptVersion[]>;
-  listRecentProjects(ownerId: string, limit: number): Promise<RecentPromptProject[]>;
+  findCurrentText(projectId: PromptProjectId): Promise<CurrentPromptText | null>;
+  saveCurrentText(input: PromptTextUpdate, expectedRevision: number): Promise<CurrentPromptText>;
+  renameProject(projectId: PromptProjectId, name: string): Promise<void>;
+  recordActivity(projectId: PromptProjectId): Promise<void>;
+  listRecentProjects(ownerId: string, limit: number): Promise<PromptProject[]>;
 }

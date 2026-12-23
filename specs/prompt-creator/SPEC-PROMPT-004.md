@@ -83,10 +83,10 @@ Permitir copiar el texto exacto de la versión activa al portapapeles y descarga
 | ID | Dado | Cuando | Entonces |
 |---|---|---|---|
 | NEXO-PROMPT-401 | hay una versión activa sin marcadores | selecciona `Copiar versión activa` | el portapapeles recibe exactamente su contenido guardado y aparece confirmación accesible |
-| NEXO-PROMPT-402 | hay una versión activa | selecciona `Descargar .md` | el navegador descarga un `.md` UTF-8 con el contenido exacto y el nombre seguro incluye el número activo |
-| NEXO-PROMPT-403 | el editor tiene cambios sin guardar | copia o descarga | se usa el contenido de la versión activa guardada y la interfaz lo indica |
+| NEXO-PROMPT-402 *(reemplazado por NEXO-PROMPT-613)* | hay una versión activa | selecciona `Descargar .md` | el navegador descarga un `.md` UTF-8 con el contenido exacto y el nombre seguro incluye el número activo |
+| NEXO-PROMPT-403 *(reemplazado por NEXO-PROMPT-613)* | el editor tiene cambios sin guardar | copia o descarga | se usa el contenido de la versión activa guardada y la interfaz lo indica |
 | NEXO-PROMPT-404 | la versión activa incluye uno o más marcadores `[DATO: …]` | selecciona copiar o descargar | la operación se detiene y el aviso ofrece editar, confirmar la acción incompleta o cancelar |
-| NEXO-PROMPT-405 | se muestra el aviso de marcadores | elige editar | se enfoca el editor, no se ejecuta la salida y guardar crea una nueva versión manual con el texto editado |
+| NEXO-PROMPT-405 *(reemplazado por NEXO-PROMPT-613)* | se muestra el aviso de marcadores | elige editar | se enfoca el editor, no se ejecuta la salida y guardar crea una nueva versión manual con el texto editado |
 | NEXO-PROMPT-406 | se muestra el aviso de marcadores | confirma copiar o descargar | se ejecuta solo esa acción con el texto exacto, incluidos los marcadores, sin modificarlos |
 | NEXO-PROMPT-407 | se muestra el aviso de marcadores | cancela | no se escribe al portapapeles, no se inicia descarga ni se altera el historial |
 | NEXO-PROMPT-408 | el navegador rechaza la escritura al portapapeles | copia | se muestra un error accesible y se indica la versión guardada que puede copiarse manualmente |

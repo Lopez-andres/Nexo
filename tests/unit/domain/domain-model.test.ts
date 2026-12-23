@@ -2,15 +2,27 @@ import { describe, expect, it } from "vitest";
 
 import { ValidationError } from "@/domain/errors";
 import { toSecretReference } from "@/domain/provider-connection";
-import { FIRST_VERSION_NUMBER, nextVersionNumber } from "@/domain/prompt-version";
+import { MAX_PROMPT_TEXT_LENGTH, validatePromptTextUpdate } from "@/domain/prompt-text";
 import { normalizeEmail } from "@/domain/user";
 
-describe("PromptVersion", () => {
-  it("empieza en 1 y avanza de uno en uno", () => {
-    expect(nextVersionNumber(null)).toBe(FIRST_VERSION_NUMBER);
-    expect(FIRST_VERSION_NUMBER).toBe(1);
-    expect(nextVersionNumber(1)).toBe(2);
-    expect(nextVersionNumber(41)).toBe(42);
+describe("Texto vigente", () => {
+  const update = { projectId: "p", content: "Texto", source: "manual" as const };
+
+  it("conserva el contenido exacto y admite solo orígenes conocidos", () => {
+    const content = "  Rol: analista 🧭\n\n\tTarea  ";
+    expect(validatePromptTextUpdate({ ...update, content }).content).toBe(content);
+    expect(() => validatePromptTextUpdate({ ...update, source: "imported" as never })).toThrow(ValidationError);
+  });
+
+  it("rechaza un texto vacío o de más de 60.000 caracteres", () => {
+    expect(() => validatePromptTextUpdate({ ...update, content: " \n " })).toThrow(ValidationError);
+    expect(() => validatePromptTextUpdate({ ...update, content: "\u0000" })).toThrow(ValidationError);
+    expect(validatePromptTextUpdate({ ...update, content: "x".repeat(MAX_PROMPT_TEXT_LENGTH) }).content).toHaveLength(MAX_PROMPT_TEXT_LENGTH);
+    expect(() => validatePromptTextUpdate({ ...update, content: "x".repeat(MAX_PROMPT_TEXT_LENGTH + 1) })).toThrow(/como máximo/);
+  });
+
+  it("quita solo lo que PostgreSQL no puede guardar", () => {
+    expect(validatePromptTextUpdate({ ...update, content: "a\u0000b\uD83Dc 🧩" }).content).toBe("ab\uFFFDc 🧩");
   });
 });
 

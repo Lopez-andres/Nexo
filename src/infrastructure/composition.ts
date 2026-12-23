@@ -2,6 +2,7 @@ import { PromptAnalysisService } from "@/application/prompt-analysis-service";
 import { PromptProjectService } from "@/application/prompt-project-service";
 import { PromptDraftService } from "@/application/prompt-draft-service";
 import { PromptImprovementService } from "@/application/prompt-improvement-service";
+import { PromptTitleService } from "@/application/prompt-title-service";
 import { SkillCreatorService } from "@/application/skill-creator-service";
 import type { CurrentOwnerProvider } from "@/domain/ports/current-owner";
 
@@ -62,9 +63,14 @@ export function getSkillCreatorService(): SkillCreatorService {
   return new SkillCreatorService(createAiProvider);
 }
 
-/** Operaciones transitorias de mejora; solo `confirm` escribe una versión. */
+/** Operaciones de mejora con IA: devuelven texto y no guardan nada. */
 export function getPromptImprovementService(): PromptImprovementService {
   return new PromptImprovementService(new PrismaPromptProjectRepository(getPrismaClient()), createAiProvider);
+}
+
+/** Títulos de los prompts anteriores a SPEC-PROMPT-006; solo lo usa `scripts/`. */
+export function getPromptTitleService(): PromptTitleService {
+  return new PromptTitleService(new PrismaPromptProjectRepository(getPrismaClient()), createAiProvider);
 }
 
 /**

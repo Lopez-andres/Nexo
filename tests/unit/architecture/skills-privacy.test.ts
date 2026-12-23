@@ -8,12 +8,13 @@ import { PROJECT_ROOT } from "../../support/test-env";
 /**
  * NEXO-SKILL-011: el creador de skills no guarda nada (ni base de datos ni
  * almacenamiento del navegador), no ejecuta el contenido y no registra datos
- * del usuario. Solo llama al proveedor desde acciones de servidor.
+ * del usuario. Solo llama al proveedor desde la ruta `/api/ai`.
  */
 const SKILL_FILES = [
   "src/domain/skill.ts",
   "src/domain/skill-analysis.ts",
-  "src/domain/skill-targets.ts",
+  "src/domain/skill-answers.ts",
+  "src/domain/skill-practices.ts",
   "src/domain/provider-json.ts",
   "src/application/skill-creator-service.ts",
   ...readdirSync(path.join(PROJECT_ROOT, "src/app/skills")).filter((name) => /\.tsx?$/.test(name)).map((name) => `src/app/skills/${name}`),
@@ -34,7 +35,7 @@ describe("privacidad del creador de skills (NEXO-SKILL-011)", () => {
     expect(source).not.toMatch(/@anthropic-ai|infrastructure\/ai/);
   });
 
-  it("solo las acciones de servidor registran errores, y solo su tipo", () => {
+  it("solo el handler del servidor registra errores, y solo su tipo", () => {
     const logging = SKILL_FILES.filter((file) => /console\s*\./.test(read(file)));
     expect(logging).toEqual(["src/app/skills/handlers.ts"]);
     const calls = read("src/app/skills/handlers.ts").match(/console\.\w+\([^;]*\);/g) ?? [];

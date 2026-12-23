@@ -2,11 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import {
   InvalidPromptAnalysisError,
+  parseAnalyzerOutput,
   parsePromptAnalysisResult,
   PROMPT_SECTION_KEYS,
 } from "@/domain/prompt-analysis";
 
-import { validAnalysisPayload, type AnalysisPayload } from "../../support/analysis-fixtures";
+import { validAnalysisPayload, validAnalyzerPayload, type AnalysisPayload } from "../../support/analysis-fixtures";
 
 const mutate = (change: (payload: AnalysisPayload) => unknown) => {
   const payload = validAnalysisPayload();
@@ -65,6 +66,14 @@ describe("Contrato PromptAnalysis (SPEC-AI-001)", () => {
 
   it.each(invalid)("rechaza un resultado inválido: %s (NEXO-AI-006)", (_label, payload) => {
     expect(() => parsePromptAnalysisResult(payload)).toThrow(InvalidPromptAnalysisError);
+  });
+
+  it("NEXO-PROMPT-609: separa el título y el análisis vale con cualquier título o sin él", () => {
+    const result = parsePromptAnalysisResult(validAnalysisPayload());
+    expect(parseAnalyzerOutput(validAnalyzerPayload("Resumen breve"))).toEqual({ title: "Resumen breve", result });
+    expect(parseAnalyzerOutput(validAnalyzerPayload(7))).toEqual({ title: 7, result });
+    expect(parseAnalyzerOutput(validAnalysisPayload())).toEqual({ title: undefined, result });
+    expect(() => parseAnalyzerOutput("texto")).toThrow(InvalidPromptAnalysisError);
   });
 
   it("el motivo del rechazo describe la estructura y no repite el contenido recibido (NEXO-AI-010)", () => {

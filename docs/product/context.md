@@ -2,7 +2,7 @@
 
 **Estado:** Contexto de producto vigente; actualizado con la implementación de SPEC-PROMPT-005
 **Fuente:** artefacto recuperado de Claude, versiones HTML locales, `artifact.json`, README y nota `wiki/herramientas/nexo.md` del Vault.
-**Última revisión:** 2026-12-22
+**Última revisión:** 2026-12-23
 
 ## Problema
 
@@ -21,11 +21,11 @@ Conservar y convertir en una aplicación independiente los flujos validados del 
 
 ### Estado de entrega
 
-- Creador de prompts: proyecto/versiones persistentes, análisis estructurado, borrador guiado, copiar/descargar y mejora asistida implementados. SPEC-PROMPT-004 recibió aceptación técnica en la revisión de NEXT-001. SPEC-PROMPT-005 tiene revisión técnica y espera aceptación con proveedor real.
-- Creador de Agent Skills: implementado según SPEC-SKILL-001, sin historial; probado con Claude Code local; pendiente aceptación.
-- Interfaz de estudio en una sola pantalla (SPEC-UI-001): implementada y verificada; pendiente aceptación visual.
-- Técnicas, diagnóstico, variantes y ajuste libre: construidos según SPEC-PROMPT-005; en pantalla solo queda «Ajuste libre». El análisis y la reescritura se han probado con el proveedor local Claude Code (ADR-007).
-- Evaluación y comparación de versiones: etapa futura descrita como propuesta en SPEC-EVAL-001.
+- Creador de prompts (SPEC-PROMPT-006 y 007): análisis con opciones, escritura con IA y un solo texto por prompt que se guarda solo. Se conservan los últimos 10. Un control escribe en el prompt el límite de palabras de la respuesta. Implementado y probado con IA real; pendiente la aceptación.
+- Creador de Agent Skills (SPEC-SKILL-001 y 002): opciones por sección y moldeado según la herramienta, sin historial. Implementado; pendiente lo mismo.
+- Interfaz (SPEC-UI-001 y 002): estudio en una sola pantalla, sonidos, carga y deslizamiento. Implementada; pendiente aceptación visual.
+- Proveedor: la API de Anthropic o, solo para uso personal, el Claude Code instalado en el equipo (ADR-007).
+- Evaluación y comparación de versiones: propuesta en SPEC-EVAL-001; hay que replantearla porque ya no hay versiones.
 - Conexiones de proveedores por usuario: sin decisión; ADR-006 es un borrador de alternativas.
 
 ### Decisiones de alcance
@@ -35,8 +35,8 @@ Conservar y convertir en una aplicación independiente los flujos validados del 
 - Repaso activo: existió en versiones anteriores; su recuperación queda pendiente de decisión.
 
 - La aplicación todavía no tiene autenticación ni autorización por propietario; usa un usuario local provisional y no debe exponerse públicamente.
-- La integración Anthropic tiene pruebas HTTP simuladas y persistencia verificada; falta aceptación con proveedor real y revisión visual completa.
-- La mejora de prompts usa el puerto existente, mantiene diagnósticos y propuestas fuera de la base de datos y crea una única versión guiada al confirmar.
+- La integración Anthropic tiene pruebas HTTP simuladas y persistencia verificada; el Claude Code local se probó con una muestra real y la API con clave todavía no. Falta la aceptación visual.
+- La mejora de prompts se aplica al texto vigente y se puede deshacer; no guarda versiones (ADR-008).
 
 ## Principios de producto
 

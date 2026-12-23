@@ -13,7 +13,7 @@ const prisma = createPrismaClient(requireTestDatabaseUrl());
 afterAll(() => prisma.$disconnect());
 describePromptDraftRepositoryContract("PostgreSQL", async () => {
   const user = await prisma.user.create({ data: { email: `${randomUUID()}@example.com` } });
-  const { project, initialVersion } = await new PrismaPromptProjectRepository(prisma).createProjectWithInitialVersion({ ownerId: user.id, name: "Prueba", baseText: "Ejemplo" });
-  const analysis = await new PrismaPromptAnalysisRepository(prisma).save({ projectId: project.id, sourceVersionId: initialVersion.id, providerType: "anthropic", model: "fixture", ...parsePromptAnalysisResult(validAnalysisPayload()) });
+  const { project, text } = await new PrismaPromptProjectRepository(prisma).createProject({ ownerId: user.id, name: "Prueba", baseText: "Ejemplo" });
+  const analysis = await new PrismaPromptAnalysisRepository(prisma).save({ projectId: project.id, sourceTextId: text.id, sourceRevision: 1, providerType: "anthropic", model: "fixture", ...parsePromptAnalysisResult(validAnalysisPayload()) });
   return { repository: new PrismaPromptDraftRepository(prisma), analysis };
 });

@@ -1,20 +1,22 @@
-import { DomainError, PromptProjectNotFoundError } from "@/domain/errors";
+import { PromptProjectNotFoundError } from "@/domain/errors";
 import type { PromptAnalysisRepository } from "@/domain/ports/prompt-analysis-repository";
 import type { PromptAnalyzer } from "@/domain/ports/prompt-analyzer";
 import type { PromptProjectRepository } from "@/domain/ports/prompt-project-repository";
-import { parsePromptAnalysisResult, type PromptAnalysis } from "@/domain/prompt-analysis";
+import { parseAnalyzerOutput, type PromptAnalysis } from "@/domain/prompt-analysis";
 import type { PromptProjectId } from "@/domain/prompt-project";
+import { parsePromptTitle } from "@/domain/prompt-title";
+import { withoutWordLimit } from "@/domain/response-word-limit";
 
-export class NoActiveVersionError extends DomainError {
-  constructor(readonly projectId: string) {
-    super("no_active_version", "El proyecto no tiene una versión que analizar.");
-  }
+export interface AnalyzedPrompt {
+  readonly analysis: PromptAnalysis;
+  /** Título vigente después del análisis. */
+  readonly title: string;
 }
 
 /**
  * Caso de uso «Analizar prompt» (SPEC-AI-001). Usa solo puertos: el
  * analizador se obtiene de una fábrica para que la falta de configuración
- * aparezca al analizar y no al abrir el proyecto.
+ * aparezca al analizar y no al abrir el prompt.
  */
 export class PromptAnalysisService {
   constructor(
@@ -24,27 +26,37 @@ export class PromptAnalysisService {
   ) {}
 
   /**
-   * Analiza la versión activa (la más reciente) y persiste el resultado solo
-   * si cumple el contrato. Si algo falla, no se guarda nada.
+   * Analiza el texto vigente y guarda el resultado solo si cumple el contrato;
+   * si algo falla, no se guarda nada. Un título ausente o inválido no invalida
+   * el análisis: se conserva el que había (NEXO-PROMPT-608 y 609).
    */
-  async analyzeActiveVersion(projectId: PromptProjectId): Promise<PromptAnalysis> {
+  async analyze(projectId: PromptProjectId): Promise<AnalyzedPrompt> {
     const project = await this.projects.findProjectById(projectId);
-    if (!project) throw new PromptProjectNotFoundError(projectId);
+    const text = project && await this.projects.findCurrentText(projectId);
+    if (!project || !text) throw new PromptProjectNotFoundError(projectId);
 
-    const active = (await this.projects.listVersions(projectId)).at(-1);
-    if (!active) throw new NoActiveVersionError(projectId);
-
+    // El límite de palabras se ajusta aparte: la IA no pregunta por él (NEXO-PROMPT-707).
+    const promptText = withoutWordLimit(text.content);
     const analyzer = this.analyzerFactory();
-    const output = await analyzer.analyze({ promptText: active.content });
-    const result = parsePromptAnalysisResult(output.payload);
+    const output = await analyzer.analyze({ promptText: promptText.trim() ? promptText : text.content });
+    const { title: rawTitle, result } = parseAnalyzerOutput(output.payload);
 
-    return this.analyses.save({
+    // El límite de palabras se puede mover mientras la IA analiza: eso no deja atrás el análisis (NEXO-PROMPT-706).
+    const current = await this.projects.findCurrentText(projectId);
+    const follows = current !== null && withoutWordLimit(current.content) === promptText;
+
+    const analysis = await this.analyses.save({
       projectId,
-      sourceVersionId: active.id,
+      sourceTextId: text.id,
+      sourceRevision: follows ? current.revision : text.revision,
       providerType: output.providerType,
       model: output.model,
       ...result,
     });
+    await this.projects.recordActivity(projectId);
+    const title = parsePromptTitle(rawTitle, text.content);
+    if (title) await this.projects.renameProject(projectId, title);
+    return { analysis, title: title ?? project.name };
   }
 
   getLatestAnalysis(projectId: PromptProjectId): Promise<PromptAnalysis | null> {

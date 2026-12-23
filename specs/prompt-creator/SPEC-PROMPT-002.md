@@ -66,9 +66,9 @@ Entregar el primer flujo usable de Nexo: crear un proyecto de prompt, guardar su
 | NEXO-PROMPT-201 | el usuario entra por primera vez | observa la pantalla | entiende que debe crear un proyecto y qué dato necesita preparar |
 | NEXO-PROMPT-202 | el nombre o el prompt base está vacío | intenta crear el proyecto | la creación se bloquea, el campo recibe un mensaje accionable y el texto introducido se conserva |
 | NEXO-PROMPT-203 | el nombre y el prompt base son válidos | confirma crear | se persiste un proyecto y una versión `v1` manual con el contenido base exacto |
-| NEXO-PROMPT-204 | existe un proyecto con `v1` | abre la pantalla de trabajo | ve el texto base, la versión activa y el historial de versiones |
-| NEXO-PROMPT-205 | existe una versión activa | modifica su contenido y confirma | se crea una versión nueva, la anterior permanece intacta y la nueva queda activa |
-| NEXO-PROMPT-206 | existe un proyecto persistido | recarga o vuelve a abrir su ruta | recupera el proyecto y todas sus versiones guardadas |
+| NEXO-PROMPT-204 *(reemplazado por NEXO-PROMPT-602 y 606)* | existe un proyecto con `v1` | abre la pantalla de trabajo | ve el texto base, la versión activa y el historial de versiones |
+| NEXO-PROMPT-205 *(reemplazado por NEXO-PROMPT-601 a 603)* | existe una versión activa | modifica su contenido y confirma | se crea una versión nueva, la anterior permanece intacta y la nueva queda activa |
+| NEXO-PROMPT-206 *(reemplazado por NEXO-PROMPT-602 y 606)* | existe un proyecto persistido | recarga o vuelve a abrir su ruta | recupera el proyecto y todas sus versiones guardadas |
 | NEXO-PROMPT-207 | falla la persistencia | intenta guardar | ve un error recuperable y conserva el contenido local sin afirmar que se guardó |
 | NEXO-PROMPT-208 | no hay proveedor de IA conectado | observa el espacio de trabajo | no se muestra una acción que prometa análisis real; se comunica que esa capacidad llegará después |
 | NEXO-PROMPT-209 | se revisa el código | se inspeccionan dependencias | la UI usa casos de uso o rutas de aplicación y no accede directamente a Prisma desde componentes de presentación |

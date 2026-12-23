@@ -89,7 +89,7 @@ ProviderConnection
 | NEXO-FOUNDATION-001 | el repositorio recién clonado tiene las dependencias instaladas | se ejecuta el comando documentado de desarrollo | la aplicación inicia sin credenciales reales |
 | NEXO-FOUNDATION-002 | la aplicación está iniciada | se consulta el endpoint de salud | responde éxito e indica el estado de la aplicación sin revelar secretos |
 | NEXO-FOUNDATION-003 | existe un usuario y un proyecto | se crea una versión | la versión queda relacionada con el proyecto y conserva el texto base |
-| NEXO-FOUNDATION-004 | existe una versión guardada | el usuario modifica su contenido | se crea otra versión y la anterior permanece recuperable |
+| NEXO-FOUNDATION-004 *(reemplazado por NEXO-PROMPT-601 a 603)* | existe una versión guardada | el usuario modifica su contenido | se crea otra versión y la anterior permanece recuperable |
 | NEXO-FOUNDATION-005 | el código de dominio se ejecuta en pruebas | se inspeccionan sus dependencias | no importa directamente un SDK de proveedor de IA ni una API key |
 | NEXO-FOUNDATION-006 | falta una variable de configuración requerida | se inicia una operación que la necesita | se muestra un error accionable y no se registra el valor secreto |
 | NEXO-FOUNDATION-007 | un desarrollador nuevo abre el proyecto | consulta la documentación de inicio | puede instalar, iniciar, probar y migrar la aplicación siguiendo instrucciones reproducibles |

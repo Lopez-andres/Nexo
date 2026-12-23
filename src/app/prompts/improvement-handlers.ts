@@ -1,17 +1,16 @@
 import type { PromptImprovementService } from "@/application/prompt-improvement-service";
-import { PromptProjectNotFoundError, PromptVersionConflictError } from "@/domain/errors";
+import { PromptProjectNotFoundError } from "@/domain/errors";
 import { AiOutputLimitError, AiProviderError } from "@/domain/ports/ai-provider";
 import { InvalidPromptImprovementError, type PromptTechnique } from "@/domain/prompt-improvement";
 
 export type ImprovementResult<T> = { readonly ok: true; readonly data: T } | { readonly ok: false; readonly message: string };
-export type ImprovementAction = "diagnose" | "recommend" | "apply" | "variants" | "adjust" | "rewrite" | "confirm";
+export type ImprovementAction = "diagnose" | "recommend" | "apply" | "variants" | "adjust" | "rewrite";
 
-const FAILURE = "No se pudo completar la mejora. Tu versión y el texto escrito siguen disponibles; inténtalo de nuevo.";
-const UNAVAILABLE = "El proveedor de IA no respondió. Tu versión y el texto escrito siguen disponibles; inténtalo de nuevo en unos minutos.";
-const CONFIGURATION = "El análisis no está configurado en este servidor. Tu versión y el texto escrito siguen disponibles.";
-const INVALID = "El proveedor devolvió un resultado con formato no válido. No se guardó ninguna versión; puedes reintentar.";
-const TOO_LONG = "La respuesta sería demasiado larga para generarla de una vez. Pide menos variantes o acorta el prompt; tu versión sigue disponible.";
-const CONFLICT = "La versión activa cambió mientras trabajabas. Tu propuesta sigue disponible: copia el texto antes de recargar y revisar la versión actual.";
+const FAILURE = "No se pudo completar la mejora. Tu prompt no ha cambiado; inténtalo de nuevo.";
+const UNAVAILABLE = "El proveedor de IA no respondió. Tu prompt no ha cambiado; inténtalo de nuevo en unos minutos.";
+const CONFIGURATION = "La IA no está configurada en este servidor. Tu prompt no ha cambiado.";
+const INVALID = "El proveedor devolvió un resultado con formato no válido. Tu prompt no ha cambiado; puedes reintentar.";
+const TOO_LONG = "La respuesta sería demasiado larga para generarla de una vez. Pide menos variantes o acorta el prompt; tu texto no ha cambiado.";
 
 async function run<T>(action: () => Promise<T>): Promise<ImprovementResult<T>> {
   try { return { ok: true, data: await action() }; }
@@ -22,8 +21,7 @@ async function run<T>(action: () => Promise<T>): Promise<ImprovementResult<T>> {
       console.error(`[ai] mejora descartada por no cumplir el contrato (${error.reason}).`);
       return { ok: false, message: INVALID };
     }
-    if (error instanceof PromptVersionConflictError) return { ok: false, message: CONFLICT };
-    if (error instanceof PromptProjectNotFoundError) return { ok: false, message: "El proyecto ya no existe. Tu texto sigue disponible en esta pantalla." };
+    if (error instanceof PromptProjectNotFoundError) return { ok: false, message: "Este prompt ya no existe. Tu texto sigue en esta pantalla: cópialo antes de salir." };
     const kind = error instanceof Error ? error.name : "unknown";
     console.error(`[ai] operación de mejora falló (${kind}).`);
     return { ok: false, message: FAILURE };
@@ -32,7 +30,7 @@ async function run<T>(action: () => Promise<T>): Promise<ImprovementResult<T>> {
 
 export function handleImprovementAction(
   service: () => PromptImprovementService,
-  input: { projectId: unknown; action: unknown; techniques?: unknown; count?: unknown; instruction?: unknown; expectedVersionNumber?: unknown; content?: unknown },
+  input: { projectId: unknown; action: unknown; techniques?: unknown; count?: unknown; instruction?: unknown; content?: unknown },
 ): Promise<ImprovementResult<unknown>> {
   if (typeof input.projectId !== "string" || input.projectId.length > 128) return Promise.resolve({ ok: false, message: FAILURE });
   switch (input.action as ImprovementAction) {
@@ -48,7 +46,6 @@ export function handleImprovementAction(
       if (typeof input.content !== "string" || !input.content.trim() || input.content.length > 60_000) return Promise.resolve({ ok: false, message: FAILURE });
       return run(() => service().rewriteDraft(input.projectId as string, input.content as string));
     }
-    case "confirm": return run(async () => ({ versionNumber: await service().confirm(input.projectId as string, input.expectedVersionNumber as number, input.content as string) }));
     default: return Promise.resolve({ ok: false, message: FAILURE });
   }
 }

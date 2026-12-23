@@ -1,7 +1,9 @@
-import { NoActiveVersionError, type PromptAnalysisService } from "@/application/prompt-analysis-service";
+import type { PromptAnalysisService } from "@/application/prompt-analysis-service";
 import { PromptProjectNotFoundError } from "@/domain/errors";
 import { PromptAnalyzerError } from "@/domain/ports/prompt-analyzer";
 import { InvalidPromptAnalysisError } from "@/domain/prompt-analysis";
+
+import { toAnalysisView, type AnalysisView } from "./analysis-view";
 
 /**
  * Lógica de la acción «Analizar prompt» (SPEC-AI-001), independiente de
@@ -12,11 +14,10 @@ export type AnalysisFailureKind =
   | "unavailable"
   | "invalid_response"
   | "not_found"
-  | "no_version"
   | "failure";
 
 export type AnalyzeResult =
-  | { readonly ok: true }
+  | { readonly ok: true; readonly data: { readonly title: string; readonly analysis: AnalysisView } }
   | { readonly ok: false; readonly kind: AnalysisFailureKind; readonly message: string };
 
 export const ANALYSIS_MESSAGES: Record<AnalysisFailureKind, string> = {
@@ -26,8 +27,7 @@ export const ANALYSIS_MESSAGES: Record<AnalysisFailureKind, string> = {
     "El proveedor de IA no respondió. Tu prompt no ha cambiado: inténtalo de nuevo en unos minutos.",
   invalid_response:
     "El proveedor devolvió un análisis con un formato no válido, así que no se guardó. Tu prompt no ha cambiado: puedes reintentar.",
-  not_found: "El proyecto ya no existe. Copia tu texto antes de salir de esta pantalla.",
-  no_version: "Guarda una versión antes de analizar el prompt.",
+  not_found: "Este prompt ya no existe. Copia tu texto antes de salir de esta pantalla.",
   failure: "No se pudo completar el análisis. Tu prompt no ha cambiado: inténtalo de nuevo.",
 };
 
@@ -42,8 +42,8 @@ export async function handleAnalyzePrompt(
   if (typeof input.projectId !== "string") return failure("not_found");
 
   try {
-    await service().analyzeActiveVersion(input.projectId);
-    return { ok: true };
+    const { analysis, title } = await service().analyze(input.projectId);
+    return { ok: true, data: { title, analysis: toAnalysisView(analysis) } };
   } catch (error) {
     if (error instanceof PromptAnalyzerError) return failure(error.kind);
     if (error instanceof InvalidPromptAnalysisError) {
@@ -52,7 +52,6 @@ export async function handleAnalyzePrompt(
       return failure("invalid_response");
     }
     if (error instanceof PromptProjectNotFoundError) return failure("not_found");
-    if (error instanceof NoActiveVersionError) return failure("no_version");
     const kind = error instanceof Error ? error.name : "unknown";
     console.error(`[ai] analizar prompt falló (${kind}).`);
     return failure("failure");

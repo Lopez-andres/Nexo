@@ -14,17 +14,20 @@ export interface SectionDecision {
   readonly customText: string | null;
   readonly editedText: string | null;
 }
-export interface ResponseLengthSetting {
-  readonly maxWords: number | null;
-  readonly excludeStructured: boolean;
+export function pendingDecision(sectionKey: PromptSectionKey): SectionDecision {
+  return { sectionKey, state: "pending", selectedOptions: [], customText: null, editedText: null };
 }
+
 export const MAX_SECTION_TEXT_LENGTH = 4000;
 export const DRAFT_WARNING_LENGTH = 12000;
 
-const SECTION_HEADINGS = ["rol", "tarea", "audiencia", "contexto", "tono", "formato", "ejemplos", "role", "task", "audience", "context", "tone", "format", "examples"];
-const sectionHeading = (line: string): string | null => {
+/** En español y en inglés, cada grupo en el orden de `PROMPT_SECTION_KEYS`. */
+export const SECTION_HEADINGS = ["rol", "tarea", "audiencia", "contexto", "tono", "formato", "ejemplos", "role", "task", "audience", "context", "tone", "format", "examples"];
+/** Sección que abre un encabezado, en cualquiera de los dos idiomas: la IA puede no usar el del borrador. */
+const sectionHeading = (line: string): PromptSectionKey | null => {
   const title = /^#{1,3}\s+(.+?)\s*:?\s*$/.exec(line)?.[1]?.toLowerCase();
-  return title !== undefined && SECTION_HEADINGS.includes(title) ? title : null;
+  const position = title === undefined ? -1 : SECTION_HEADINGS.indexOf(title);
+  return PROMPT_SECTION_KEYS[position % PROMPT_SECTION_KEYS.length] ?? null;
 };
 
 /**
@@ -45,8 +48,6 @@ export function removeSectionsMissingFromDraft(rewritten: string, draft: string)
   });
   return kept.join("\n").trimEnd() + "\n";
 }
-export const MIN_RESPONSE_WORDS = 50;
-export const MAX_RESPONSE_WORDS = 5000;
 
 export function validateSectionDecision(section: PromptAnalysisSection, decision: SectionDecision): void {
   if (section.key !== decision.sectionKey)
@@ -79,24 +80,47 @@ export function validateSectionDecision(section: PromptAnalysisSection, decision
     throw new ValidationError("state", "Seleccione una opción o escriba una respuesta.");
 }
 
-export function validateResponseLengthSetting(setting: ResponseLengthSetting): void {
-  if (typeof setting.excludeStructured !== "boolean")
-    throw new ValidationError("excludeStructured", "Seleccione una opción válida para el conteo.");
-  if (
-    setting.maxWords !== null &&
-    (!Number.isInteger(setting.maxWords) ||
-      setting.maxWords < MIN_RESPONSE_WORDS ||
-      setting.maxWords > MAX_RESPONSE_WORDS)
-  )
-    throw new ValidationError("maxWords", "Indique un número entero entre 50 y 5000 palabras.");
+/** Partes elegidas o escritas para una sección, en el orden del análisis; vacío si se omitió o falta. */
+export function sectionParts(section: PromptAnalysisSection, decision: SectionDecision): string[] {
+  if (decision.state === "confirmed") return section.text ? [section.text] : [];
+  if (decision.state !== "answered") return [];
+  if (section.status === "complete" && decision.editedText?.trim()) return [decision.editedText];
+  const parts = section.options.filter((option) => decision.selectedOptions.includes(option));
+  if (decision.customText?.trim()) parts.push(decision.customText);
+  return parts;
 }
+
+/** Texto de una sección en el borrador: una lista si tiene varias partes. */
+export function sectionContent(section: PromptAnalysisSection, decision: SectionDecision): string {
+  const parts = sectionParts(section, decision);
+  return parts.length > 1 ? parts.map((part) => `- ${part}`).join("\n") : (parts[0] ?? "");
+}
+
+export interface SectionChange {
+  readonly label: string;
+  readonly section: PromptAnalysisSection;
+  readonly decision: SectionDecision;
+}
+
+/**
+ * Instrucción para aplicar una sola respuesta sobre un prompt ya escrito, sin
+ * tocar lo demás ni lo editado a mano (NEXO-PROMPT-607).
+ */
+export function sectionChangeInstruction({ label, section, decision }: SectionChange): string {
+  const lines = decision.state === "omitted"
+    ? [`Quita del prompt la sección «${label}» y lo que dependa solo de ella.`]
+    : [`Actualiza solo lo relativo a «${label}» para que recoja esta respuesta de la persona:`, sectionContent(section, decision)];
+  lines.push("Conserva el resto del texto tal como está, con todo lo editado a mano.");
+  return lines.join("\n\n");
+}
+
+/** El análisis devuelve códigos como «es» o «es-CO». */
+export const isSpanish = (language: string): boolean => language.trim().toLowerCase().split(/[-_]/, 1)[0] === "es";
 
 export function assembleDraft(
   analysis: PromptAnalysisResult,
   decisions: readonly SectionDecision[],
-  settings: ResponseLengthSetting,
 ): { markdown: string; warning: boolean } {
-  validateResponseLengthSetting(settings);
   if (
     decisions.length !== PROMPT_SECTION_KEYS.length ||
     new Set(decisions.map((d) => d.sectionKey)).size !== PROMPT_SECTION_KEYS.length
@@ -114,36 +138,12 @@ export function assembleDraft(
     throw new ValidationError("decisions", "Decida todas las secciones antes de generar.");
   if (ordered.every(({ decision }) => decision.state === "omitted"))
     throw new ValidationError("decisions", "Incluya al menos una sección para generar el borrador.");
-  const primaryLanguage = analysis.language.trim().toLowerCase().split(/[-_]/, 1)[0];
-  const spanish = primaryLanguage === "es";
-  const headings = spanish
+  const headings = isSpanish(analysis.language)
     ? ["Rol", "Tarea", "Audiencia", "Contexto", "Tono", "Formato", "Ejemplos"]
     : ["Role", "Task", "Audience", "Context", "Tone", "Format", "Examples"];
   const blocks: string[] = [];
   ordered.forEach(({ section, decision }, index) => {
-    let content = "";
-    if (decision.state === "confirmed") content = section.text ?? "";
-    if (decision.state === "answered") {
-      if (section.status === "complete" && decision.editedText?.trim()) content = decision.editedText;
-      else {
-        const parts = section.options.filter((option) => decision.selectedOptions.includes(option));
-        if (decision.customText?.trim()) parts.push(decision.customText);
-        content = parts.length > 1 ? parts.map((part) => `- ${part}`).join("\n") : (parts[0] ?? "");
-      }
-    }
-    if (section.key === "format" && settings.maxWords !== null) {
-      const limit = spanish
-        ? `La respuesta no debe superar las ${settings.maxWords} palabras.`
-        : `The response must not exceed ${settings.maxWords} words.`;
-      const exclusion = settings.excludeStructured
-        ? spanish
-          ? " El código, el JSON y las tablas no cuentan para este límite."
-          : " Code, JSON and tables do not count toward this limit."
-        : "";
-      content = [content, limit + exclusion].filter(Boolean).join("\n\n");
-    }
-    if (decision.state !== "omitted" || (section.key === "format" && settings.maxWords !== null))
-      blocks.push(`## ${headings[index]}\n\n${content}`);
+    if (decision.state !== "omitted") blocks.push(`## ${headings[index]}\n\n${sectionContent(section, decision)}`);
   });
   const markdown = blocks.join("\n\n") + "\n";
   return { markdown, warning: [...markdown].length > DRAFT_WARNING_LENGTH };

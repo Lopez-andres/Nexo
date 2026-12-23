@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { createMarkdownDownload, createMarkdownFilename, findDataMarkers } from "@/app/prompts/export";
+import { createMarkdownDownload, createMarkdownFilename } from "@/app/prompts/export";
+import { findDataMarkers, splitDataMarkers } from "@/app/_components/data-markers";
 
 describe("prompt export helpers", () => {
   it("detects all closed DATO markers without case sensitivity", () => {
@@ -13,19 +14,19 @@ describe("prompt export helpers", () => {
     expect(findDataMarkers("[DATO sin dos puntos] y [DATO: abierto")).toEqual([]);
   });
 
-  it("creates a safe filename with the active version number", () => {
-    expect(createMarkdownFilename("Plan: viaje / Cali", 4)).toBe("Plan-viaje-Cali-v4.md");
+  it("NEXO-PROMPT-613: names the file after the title, without a version number", () => {
+    expect(createMarkdownFilename("Plan: viaje / Cali")).toBe("Plan-viaje-Cali.md");
   });
 
-  it("uses a fallback when the project name contains only filename punctuation", () => {
-    expect(createMarkdownFilename("../:*?", 2)).toBe("prompt-v2.md");
+  it("uses a fallback when the title contains only filename punctuation", () => {
+    expect(createMarkdownFilename("../:*?")).toBe("prompt.md");
   });
 
   it("keeps the downloaded Markdown text exact and declares UTF-8 Markdown", async () => {
     const content = "# Versión\n\nTexto [DATO: ciudad]";
-    const download = createMarkdownDownload(content, "Proyecto", 3);
+    const download = createMarkdownDownload(content, "Proyecto");
 
-    expect(download.filename).toBe("Proyecto-v3.md");
+    expect(download.filename).toBe("Proyecto.md");
     expect(download.blob.type).toBe("text/markdown;charset=utf-8");
     expect(await download.blob.text()).toBe(content);
   });

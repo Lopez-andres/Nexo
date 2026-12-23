@@ -7,4 +7,5 @@ import { describePromptProjectRepositoryContract } from "../../support/prompt-pr
 describePromptProjectRepositoryContract("en memoria", async () => ({
   repository: new InMemoryPromptProjectRepository(),
   ownerId: randomUUID(),
+  otherOwnerId: randomUUID(),
 }));

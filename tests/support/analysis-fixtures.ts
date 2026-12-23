@@ -14,4 +14,9 @@ export function validAnalysisPayload() {
   };
 }
 
+/** Lo que devuelve el proveedor: el análisis con el título del prompt (SPEC-PROMPT-006). */
+export function validAnalyzerPayload(title: unknown = "Resumen de un artículo") {
+  return { title, ...validAnalysisPayload() };
+}
+
 export type AnalysisPayload = ReturnType<typeof validAnalysisPayload>;

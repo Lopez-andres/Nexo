@@ -1,5 +1,7 @@
 .app {
   min-height: 100dvh;
+  /* Recorta el deslizamiento entre módulos sin crear una barra horizontal. */
+  overflow-x: clip;
   background: var(--bg);
   color: var(--ink);
 }
@@ -57,17 +59,36 @@
 }
 
 .modes {
-  display: inline-flex;
-  gap: 3px;
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   padding: 3px;
   border: 1px solid var(--line);
   border-radius: 11px;
   background: var(--panel);
 }
 
+/* Se desliza hasta el módulo activo. */
+.indicator {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc(50% - 3px);
+  border-radius: 8px;
+  background: var(--teal);
+  transition: transform var(--d-long) var(--e-std), background var(--d-long) var(--e-std);
+}
+
+.indicator[data-mode="skills"] {
+  transform: translateX(100%);
+}
+
 .mode {
+  position: relative;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 7px;
   min-height: 36px;
   padding: 7px 14px;
@@ -84,7 +105,6 @@
 }
 
 .mode[aria-current="page"] {
-  background: var(--teal);
   color: var(--on-teal);
 }
 
@@ -227,6 +247,28 @@
   max-width: 1180px;
   margin: 0 auto;
   padding: 0 20px;
+}
+
+.wrap[data-enter="right"] {
+  animation: enterRight var(--d-long) cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.wrap[data-enter="left"] {
+  animation: enterLeft var(--d-long) cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes enterRight {
+  from {
+    opacity: 0;
+    transform: translateX(26px);
+  }
+}
+
+@keyframes enterLeft {
+  from {
+    opacity: 0;
+    transform: translateX(-26px);
+  }
 }
 
 @keyframes pulse {

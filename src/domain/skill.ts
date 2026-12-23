@@ -1,4 +1,6 @@
 import { ValidationError } from "./errors";
+import { skillTool, type SkillTarget } from "./skill-practices";
+import { toWellFormed } from "./validation";
 
 /**
  * Borrador de una Agent Skill (SPEC-SKILL-001). Vive solo en la sesión del
@@ -19,8 +21,7 @@ export const SKILL_SECTION_HEADINGS: Readonly<Record<SkillSectionKey, string>> =
   constraints: "Constraints",
 };
 
-export const SKILL_SECTION_STATUSES = ["provided", "inferred", "answered", "omitted", "missing"] as const;
-export type SkillSectionStatus = (typeof SKILL_SECTION_STATUSES)[number];
+export type SkillSectionStatus = "answered" | "omitted" | "missing";
 
 export const SKILL_NAME_MAX = 64;
 export const SKILL_DESCRIPTION_MAX = 1024;
@@ -53,17 +54,15 @@ export function isSkillSectionKey(value: unknown): value is SkillSectionKey {
   return typeof value === "string" && (SKILL_SECTION_KEYS as readonly string[]).includes(value);
 }
 
-export function emptySkillSections(): Record<SkillSectionKey, SkillSection> {
-  return Object.fromEntries(SKILL_SECTION_KEYS.map((key) => [key, { text: "", status: "missing" }])) as Record<SkillSectionKey, SkillSection>;
-}
-
-/** Mensaje de error del nombre, o `null` si cumple el estándar. */
-export function validateSkillName(name: string): string | null {
+/** Mensaje de error del nombre, o `null` si cumple el estándar y las reglas del destino. */
+export function validateSkillName(name: string, target?: SkillTarget): string | null {
   if (name.length === 0) return "Escribe un nombre para la skill.";
   if (name.length > SKILL_NAME_MAX) return `El nombre admite como máximo ${SKILL_NAME_MAX} caracteres (tiene ${name.length}).`;
   if (!NAME_PATTERN.test(name)) {
     return "Usa solo minúsculas sin tildes, números y guiones; sin guion al inicio, al final ni dos seguidos (por ejemplo, revisar-contratos).";
   }
+  const reserved = target && skillTool(target).reservedWords.find((word) => name.includes(word));
+  if (reserved) return `${skillTool(target).label} no admite «${reserved}» en el nombre.`;
   return null;
 }
 
@@ -101,9 +100,9 @@ function trimBlankLines(text: string): string {
   return text.slice(start, end);
 }
 
-export function validateSkillDraft(draft: SkillDraft): SkillIssue[] {
+export function validateSkillDraft(draft: SkillDraft, target?: SkillTarget): SkillIssue[] {
   const issues: SkillIssue[] = [];
-  const nameError = validateSkillName(draft.name);
+  const nameError = validateSkillName(draft.name, target);
   if (nameError) issues.push({ field: "name", level: "error", message: nameError });
   const descriptionError = validateSkillDescription(draft.description);
   if (descriptionError) issues.push({ field: "description", level: "error", message: descriptionError });
@@ -130,8 +129,7 @@ export function hasBlockingIssues(issues: readonly SkillIssue[]): boolean {
  * línea y párrafo, BOM y sustitutos sueltos (estos se reemplazan por U+FFFD).
  */
 export function yamlQuoted(value: string): string {
-  const wellFormed = value.replaceAll(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "\uFFFD");
-  return JSON.stringify(wellFormed).replaceAll(/[\u007F-\u009F\u2028\u2029\uFEFF]/g, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`);
+  return JSON.stringify(toWellFormed(value)).replaceAll(/[\u007F-\u009F\u2028\u2029\uFEFF]/g, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`);
 }
 
 /**

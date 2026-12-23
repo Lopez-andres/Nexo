@@ -1,7 +1,7 @@
 import { ValidationError } from "@/domain/errors";
 import type { PromptDraftRepository } from "@/domain/ports/prompt-draft-repository";
 import { parsePromptAnalysisResult, type PromptAnalysis, type PromptSectionKey } from "@/domain/prompt-analysis";
-import { validateSectionDecision, validateResponseLengthSetting, type SectionDecision, type SectionDecisionState, type ResponseLengthSetting } from "@/domain/prompt-draft";
+import { validateSectionDecision, type SectionDecision, type SectionDecisionState } from "@/domain/prompt-draft";
 import type { PrismaClient } from "@/generated/prisma/client";
 
 export class PrismaPromptDraftRepository implements PromptDraftRepository {
@@ -18,15 +18,5 @@ export class PrismaPromptDraftRepository implements PromptDraftRepository {
     validateSectionDecision(section, decision);
     const data = { state: decision.state, selectedOptions: [...decision.selectedOptions], customText: decision.customText, editedText: decision.editedText };
     await this.prisma.promptSectionDecision.upsert({ where: { analysisId_sectionKey: { analysisId: analysis.id, sectionKey: decision.sectionKey } }, create: { analysisId: analysis.id, sectionKey: decision.sectionKey, ...data }, update: data });
-  }
-  async getSettings(analysisId: string): Promise<ResponseLengthSetting> {
-    const row = await this.prisma.promptDraftSettings.findUnique({ where: { analysisId } });
-    return row ? { maxWords: row.maxWords, excludeStructured: row.excludeStructured } : { maxWords: null, excludeStructured: true };
-  }
-  async saveSettings(analysis: PromptAnalysis, settings: ResponseLengthSetting): Promise<void> {
-    validateResponseLengthSetting(settings);
-    const row = await this.prisma.promptAnalysis.findUnique({ where: { id: analysis.id }, select: { projectId: true } });
-    if (!row || row.projectId !== analysis.projectId) throw new ValidationError("analysis", "El análisis no está disponible.");
-    await this.prisma.promptDraftSettings.upsert({ where: { analysisId: analysis.id }, create: { analysisId: analysis.id, ...settings }, update: { ...settings } });
   }
 }
