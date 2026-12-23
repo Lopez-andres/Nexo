@@ -469,6 +469,21 @@ test.describe("carga, sonidos y movimiento", () => {
   }
 });
 
+test("NEXO-UI-029: mientras la IA escribe, una ventana baja no desplaza la página", async ({ page, request }) => {
+  await page.setViewportSize({ width: 980, height: 620 });
+  await start(page, "Resume un artículo.");
+  await answerUntilLast(page);
+  await fakeProvider(request, { ...rewrite(REWRITTEN), delayMs: 1500 });
+  await button(page, "Terminar").click();
+  await expect(page.getByText("Escribiendo con tus respuestas…")).toBeVisible();
+  expect(await pageFits(page)).toBe(true);
+  // Lo que no cabe se alcanza desplazando la hoja por dentro.
+  await button(page, "Aplicar").scrollIntoViewIfNeeded();
+  await expect(button(page, "Aplicar")).toBeInViewport({ ratio: 1 });
+  await expect(summary(page)).toContainText("Qué cambió");
+  expect(await pageFits(page)).toBe(true);
+});
+
 test("NEXO-UI-016: ir a Skills y volver conserva la entrada, el estudio y la skill", async ({ page }) => {
   await page.goto("/prompts");
   await page.getByLabel("Prompt base").fill("A medio escribir.");
