@@ -10,7 +10,7 @@
 | `npm run typecheck` | sin errores |
 | Unitarias | 725 aprobadas |
 | Integración con PostgreSQL | 79 aprobadas, 13 de ellas del recorrido con Google simulado |
-| Playwright contra la versión compilada | 67 casos aprobados, 9 del inicio de sesión |
+| Playwright contra la versión compilada | 68 casos aprobados, 9 del inicio de sesión |
 
 En la primera pasada de Playwright falló una prueba Monkey (semilla 2): Chrome pedía `/favicon.ico` y recibía 404. Se añadió el archivo y las cuatro semillas pasaron en la repetición.
 
@@ -32,6 +32,8 @@ En la primera pasada de Playwright falló una prueba Monkey (semilla 2): Chrome 
 - En 390 px la cuenta quedaba fuera de la barra.
 - La biblioteca desactiva la comprobación de origen si detecta un entorno de pruebas; ahora está activada de forma explícita.
 - Faltaba `favicon.ico`.
+- La primera ejecución en GitHub encontró un fallo anterior a este cambio (Monkey, semilla 4): con la ventana baja y la IA escribiendo, la hoja empujaba la página. Ahora se desplaza por dentro, con su prueba en `tests/e2e/prompts.spec.ts` (NEXO-UI-029).
+- GitHub rechazó la revisión de dependencias nuevas (403); lo más probable es que el grafo de dependencias del repositorio esté apagado. Se retiró ese paso; queda `npm audit`, que falla con avisos críticos en producción.
 
 ## Sin comprobar
 

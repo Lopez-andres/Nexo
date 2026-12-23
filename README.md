@@ -150,7 +150,7 @@ están simulados.
 |---|---|
 | Tipos y pruebas | Errores de TypeScript, pruebas unitarias y de integración con PostgreSQL, y cobertura bajo el mínimo. |
 | Compilación y navegador | Que no compile o que falle un recorrido, el contraste, un tamaño de pantalla o el inicio de sesión. |
-| Dependencias | Dependencias nuevas con fallos graves y avisos críticos en producción. |
+| Dependencias | Avisos críticos en las dependencias de producción. |
 | Análisis de seguridad | CodeQL, en cada cambio y cada semana. |
 
 Dependabot propone las actualizaciones cada semana.

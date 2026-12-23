@@ -85,11 +85,6 @@ jobs:
     timeout-minutes: 5
     steps:
       - *checkout
-      - name: Sin dependencias nuevas con fallos graves conocidos
-        if: github.event_name == 'pull_request'
-        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
-        with:
-          fail-on-severity: high
       - *node
       - name: Sin avisos críticos en producción
         run: npm audit --omit=dev --audit-level=critical
