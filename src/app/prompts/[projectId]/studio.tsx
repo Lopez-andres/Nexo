@@ -11,7 +11,7 @@ import { playSound } from "../../_components/sounds";
 import { StepTrack } from "../../_components/step-track";
 import styles from "../../_components/studio.module.css";
 import type { PromptSessionData, PromptSessionState } from "../prompt-session";
-import { openPromptSession } from "../prompt-sessions";
+import { openPromptSession, takeReload } from "../prompt-sessions";
 import { SECTION_LABELS, sectionState } from "../section-labels";
 import { ResultSheet } from "./result-sheet";
 import { SectionsPane } from "./sections-pane";
@@ -21,6 +21,9 @@ interface Props {
   /** Viene de la entrada: analizar al abrir si todavía no hay análisis. */
   readonly autoAnalyze: boolean;
 }
+
+/** Margen para que llegue a la base un guardado que salió al recargar. */
+const RELOAD_CHECK_MS = 800;
 
 /**
  * Estudio de un prompt en una sola pantalla (SPEC-UI-002): franja de pasos,
@@ -37,6 +40,7 @@ export function PromptStudio({ data, autoAnalyze }: Props) {
   useEffect(() => session.hydrate(data), [session, data]);
   useEffect(() => () => session.leave(), [session]);
   useMessageSounds(state);
+  useEffect(() => { if (takeReload()) setTimeout(() => router.refresh(), RELOAD_CHECK_MS); }, [router]);
 
   // Desde la entrada: el análisis empieza sin otro clic (NEXO-UI-002).
   useEffect(() => {

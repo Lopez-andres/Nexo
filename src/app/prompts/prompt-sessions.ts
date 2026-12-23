@@ -60,6 +60,19 @@ export function openPromptSession(data: PromptSessionData): PromptSession {
   return session;
 }
 
+let reloadChecked = false;
+
+/**
+ * La primera vez tras recargar: el guardado que salió al cerrar la página pudo
+ * llegar a la base después de que el servidor leyera el texto anterior.
+ */
+export function takeReload(): boolean {
+  if (reloadChecked) return false;
+  reloadChecked = true;
+  const [navigation] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
+  return navigation?.type === "reload";
+}
+
 /** Al ocultar la página se guarda lo pendiente; al cerrarla con algo a medias, el navegador avisa. */
 function watchPage(): void {
   const flushAll = () => { for (const session of sessions.values()) if (session.hasUnsavedText()) void session.flush(); };

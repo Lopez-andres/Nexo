@@ -302,3 +302,13 @@ for (const size of [{ width: 1280, height: 720 }, { width: 1440, height: 900 }, 
     expect(await pageFits(page)).toBe(true);
   });
 }
+
+test("NEXO-UI-029: un nombre y una descripción larguísimos no empujan la página", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await analyzeIdea(page);
+  await answerAll(page);
+  await nameField(page).fill("Palabra ".repeat(1500));
+  await descriptionField(page).fill("x".repeat(5000));
+  await expect(alertWith(page, "El nombre")).toBeVisible();
+  expect(await pageFits(page)).toBe(true);
+});

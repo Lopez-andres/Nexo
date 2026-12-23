@@ -454,3 +454,23 @@ test("NEXO-UI-016: ir a Skills y volver conserva la entrada, el estudio y la ski
   await expect(page).toHaveURL(url);
   await expect(page.getByLabel("Editor")).toBeChecked();
 });
+
+test("NEXO-PROMPT-602: si un guardado llega mientras se recarga, aparece el texto más nuevo", async ({ page, context }) => {
+  await start(page, "Texto inicial.");
+  const other = await context.newPage();
+  await other.goto(page.url());
+  // El servidor ya leyó el texto anterior cuando la base recibe el nuevo.
+  await page.route(page.url(), async (route) => {
+    if (route.request().resourceType() !== "document") return route.fallback();
+    const response = await route.fetch();
+    await sheet(other).fill("Texto más nuevo.");
+    await expect(saveState(other)).toHaveText("Guardado");
+    await route.fulfill({ response });
+  });
+  await page.reload();
+  await expect(sheet(page)).toHaveValue("Texto más nuevo.");
+  // Seguir editando no se toma por un cambio de otra pestaña.
+  await sheet(page).fill("Y lo sigo editando.");
+  await expect(saveState(page)).toHaveText("Guardado");
+  await expect(page.getByText(OTHER_TAB)).toHaveCount(0);
+});

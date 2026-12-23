@@ -1,6 +1,6 @@
 # Estrategia de pruebas de Nexo
 
-**Actualizado:** 2026-12-21
+**Actualizado:** 2026-12-22
 
 ## Capas
 
@@ -9,6 +9,7 @@
 | Unitarias | `tests/unit/` | Dominio, casos de uso, handlers, adaptadores con clientes simulados y reglas de arquitectura | `npm test` |
 | Integración | `tests/integration/` | PostgreSQL real (Docker), migraciones y el SDK de Anthropic contra un servidor HTTP falso | `npm run test:integration` |
 | Interfaz (E2E) | `tests/e2e/` | Recorridos reales en Chrome contra la versión compilada, PostgreSQL de pruebas y el servidor Anthropic falso | `npm run test:e2e` |
+| Monkey | `tests/e2e/monkey.*` | Uso al azar con semilla: la aplicación no se rompe haga lo que haga la persona | `npm run test:monkey` |
 | Cobertura | `coverage/` (no se versiona) | Todas las pruebas con informe lcov y HTML | `npm run test:coverage` |
 | Calidad estática | SonarQube local | Bugs, vulnerabilidades, hotspots, smells, duplicación y cobertura | ver abajo |
 | Manual | `docs/audit/*-validation.md` | Revisión visual y casos que aún no tienen prueba de interfaz | — |
@@ -45,11 +46,30 @@ Requieren Docker con PostgreSQL (`docker compose up -d`) y Google Chrome instala
 - Cada prueba cambia la respuesta de la IA con `POST /__control` del servidor falso.
 - Los fallos dejan captura y traza en `test-results/` (no se versiona); `npx playwright show-trace <archivo>` las abre.
 
-Cubre en prompts (`tests/e2e/prompts.spec.ts`): entrada y barra, recientes, recolección, reescritura al terminar y su fallo, secciones omitidas, aviso de longitud, ajuste libre con confirmación, edición y versiones, conflicto entre pestañas, copiar y descargar con `[DATO]` (incluido el archivo y el portapapeles real) y memoria entre módulos. Diagnóstico, técnicas y variantes ya no están en pantalla; sus reglas se prueban en unitarias e integración.
+Cubre en prompts (`tests/e2e/prompts.spec.ts`): entrada y barra, historial por fecha y límite de 10, recolección, escritura al terminar y su fallo, guardado automático, `Deshacer`, ajuste libre, conflicto entre pestañas, copiar y descargar con `[DATO]` (incluido el archivo y el portapapeles real), sonidos, carga, deslizamiento y memoria entre módulos. Diagnóstico, técnicas y variantes ya no están en pantalla; sus reglas se prueban en unitarias e integración.
 
-Cubre en skills (`tests/e2e/skills.spec.ts`): enlace desde la barra, análisis con estados y preguntas, omitir secciones, vista previa exacta, validación de nombre y descripción, descripciones alternativas, rutas por destino, archivo descargado idéntico a la vista previa, error del proveedor y aviso al salir con cambios sin descargar.
+Cubre en skills (`tests/e2e/skills.spec.ts`): enlace desde la barra, opciones por sección, moldeado por herramienta y su fallo, `Deshacer`, prácticas con enlace, rutas, validación de nombre y descripción, descripciones alternativas, archivo descargado idéntico a la hoja y aviso al salir con cambios sin descargar.
 
 Cubre contraste y foco (`tests/e2e/contrast.spec.ts`): texto visible con contraste AA en los dos temas.
+
+## Pruebas Monkey
+
+`tests/e2e/monkey.ts` usa la aplicación al azar: pulsa, pulsa dos veces, escribe y pega textos raros, usa teclas, va atrás, recarga, cambia de módulo y de tamaño, y hace que la IA simulada falle o tarde. Tras cada acción comprueba que:
+
+- no hay errores en la consola, excepciones, respuestas 5xx ni diálogos del navegador;
+- no hay pantallas de error, en blanco ni bloqueadas, y el estudio no se desplaza;
+- lo que decía «Guardado» sigue igual al recargar y el historial no pasa de 10;
+- nada sale de `localhost`.
+
+Todo el azar sale de una semilla. Con la misma se repiten las decisiones, aunque los tiempos del navegador pueden variar el recorrido. Al fallar muestra la semilla, las últimas acciones y el comando para repetirlo:
+
+```bash
+MONKEY_SEED=42 MONKEY_ACTIONS=1000 npm run test:monkey
+```
+
+`npm run test:e2e` corre cuatro semillas fijas. «Muchas peticiones a la vez» se prueba en integración (`NEXO-PROMPT-615`).
+
+## Caché de desarrollo
 
 Si `npm run dev` empieza a recargar la página sin parar, detén el servidor y borra la caché de desarrollo:
 
