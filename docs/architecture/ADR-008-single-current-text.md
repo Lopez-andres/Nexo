@@ -10,10 +10,11 @@ Las versiones son inmutables desde SPEC-FOUNDATION-001. Andrés decidió el 2026
 
 ## Decisión
 
-- Guardar actualiza la última fila de `prompt_versions`: cambia `content` y `source` y suma uno a `number`, en una sola sentencia condicionada al número esperado. `number` pasa a ser un contador interno de revisión que evita sobrescrituras entre pestañas; nunca se muestra.
+- Guardar actualiza la última fila de `prompt_versions`: cambia `content` y `source` y suma uno a `number`, en una transacción que bloquea el prompt y comprueba el número esperado. `number` pasa a ser un contador interno de revisión que evita sobrescrituras entre pestañas; nunca se muestra.
 - `prompt_analyses` recibe la columna `source_number`, con el número que tenía el texto al analizarlo. La migración la rellena desde la versión enlazada. Sin ella, al actualizar la misma fila un análisis viejo parecería vigente.
 - Las filas anteriores no se borran ni se consultan.
 - Se conservan 10 prompts por persona. Al crear uno se borran, en la misma transacción, los que quedan fuera por actividad, con sus versiones, análisis, decisiones y ajustes. Las creaciones de una misma persona se serializan bloqueando su fila de `users`: dos creaciones simultáneas no pueden dejar 11.
+- `updated_at` del prompt es su última actividad (crear, editar o analizar): ordena el historial y decide qué se borra. La migración la rellena con la última versión o análisis.
 - `base_text` conserva el prompt original y la reescritura lo lee desde ahí.
 
 ## Opciones consideradas

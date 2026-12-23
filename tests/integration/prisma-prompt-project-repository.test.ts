@@ -1,105 +1,206 @@
 import { randomUUID } from "node:crypto";
 
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { PromptProjectService } from "@/application/prompt-project-service";
 import { requireTestDatabaseUrl } from "@/config/env";
+import { PromptProjectNotFoundError, PromptTextConflictError, ValidationError } from "@/domain/errors";
+import { parsePromptAnalysisResult } from "@/domain/prompt-analysis";
+import { MAX_SAVED_PROMPTS } from "@/domain/prompt-project";
 import { createPrismaClient } from "@/infrastructure/persistence/prisma-client";
+import { PrismaPromptAnalysisRepository } from "@/infrastructure/persistence/prisma-prompt-analysis-repository";
+import { PrismaPromptDraftRepository } from "@/infrastructure/persistence/prisma-prompt-draft-repository";
 import { PrismaPromptProjectRepository } from "@/infrastructure/persistence/prisma-prompt-project-repository";
 
+import { validAnalysisPayload } from "../support/analysis-fixtures";
 import { describePromptProjectRepositoryContract } from "../support/prompt-project-repository.contract";
 
 const prisma = createPrismaClient(requireTestDatabaseUrl());
+const repository = new PrismaPromptProjectRepository(prisma);
+const analyses = new PrismaPromptAnalysisRepository(prisma);
+const drafts = new PrismaPromptDraftRepository(prisma);
 
 async function resetData(): Promise<void> {
-  await prisma.$executeRawUnsafe(
-    'TRUNCATE TABLE "prompt_versions", "prompt_projects", "users" RESTART IDENTITY CASCADE',
-  );
+  await prisma.$executeRawUnsafe('TRUNCATE TABLE "prompt_versions", "prompt_projects", "users" RESTART IDENTITY CASCADE');
 }
 
 async function createOwner(): Promise<string> {
-  const user = await prisma.user.create({ data: { email: `owner-${randomUUID()}@example.com` } });
-  return user.id;
+  return (await prisma.user.create({ data: { email: `owner-${randomUUID()}@example.com` } })).id;
 }
 
+const createPrompt = (ownerId: string, baseText: string) => repository.createProject({ ownerId, name: baseText, baseText });
+
+/** Prompt con análisis, decisiones y límite de extensión: todo lo que debe desaparecer con él. */
+async function createFullPrompt(ownerId: string, baseText: string) {
+  const { project, text } = await createPrompt(ownerId, baseText);
+  const analysis = await analyses.save({
+    projectId: project.id, sourceTextId: text.id, sourceRevision: 1, providerType: "anthropic", model: "m",
+    ...parsePromptAnalysisResult(validAnalysisPayload()),
+  });
+  await drafts.saveDecision(analysis, { sectionKey: "task", state: "confirmed", selectedOptions: [], customText: null, editedText: null });
+  await drafts.saveSettings(analysis, { maxWords: 200, excludeStructured: true });
+  return { project, analysis };
+}
+
+const rowCounts = async () => ({
+  projects: await prisma.promptProject.count(),
+  texts: await prisma.promptVersion.count(),
+  analyses: await prisma.promptAnalysis.count(),
+  decisions: await prisma.promptSectionDecision.count(),
+  settings: await prisma.promptDraftSettings.count(),
+});
+
+beforeEach(resetData);
 afterAll(async () => {
   await prisma.$disconnect();
 });
 
 describePromptProjectRepositoryContract("PostgreSQL (Prisma)", async () => {
   await resetData();
-  return { repository: new PrismaPromptProjectRepository(prisma), ownerId: await createOwner() };
+  return { repository, ownerId: await createOwner(), otherOwnerId: await createOwner() };
 });
 
 describe("PrismaPromptProjectRepository: garantías de la base de datos", () => {
-  it("asigna números únicos y consecutivos ante escrituras concurrentes", async () => {
-    await resetData();
-    const repository = new PrismaPromptProjectRepository(prisma);
-    const project = await repository.createProject({
-      ownerId: await createOwner(),
-      name: "Concurrencia",
-      baseText: "Base",
-    });
-
-    const created = await Promise.all(
-      Array.from({ length: 8 }, (_, i) =>
-        repository.appendVersion({ projectId: project.id, content: `c${i}`, source: "manual" }),
-      ),
-    );
-
-    // Todas las escrituras terminan, cada una con un número distinto y sin huecos.
-    expect(created.map((v) => v.number).sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
-    expect((await repository.listVersions(project.id)).map((v) => v.number)).toEqual([
-      1, 2, 3, 4, 5, 6, 7, 8,
-    ]);
-  });
-
-  it("la base impide números de versión duplicados en un proyecto", async () => {
-    await resetData();
-    const owner = await createOwner();
-    const project = await prisma.promptProject.create({
-      data: { ownerId: owner, name: "P", baseText: "B" },
-    });
-    await prisma.promptVersion.create({
-      data: { projectId: project.id, number: 1, content: "a", source: "MANUAL" },
-    });
-    await expect(
-      prisma.promptVersion.create({
-        data: { projectId: project.id, number: 1, content: "b", source: "MANUAL" },
-      }),
-    ).rejects.toMatchObject({ code: "P2002" });
-  });
-
-  it("la base exige que el proyecto tenga un propietario existente", async () => {
-    await resetData();
-    const repository = new PrismaPromptProjectRepository(prisma);
-    await expect(
-      repository.createProject({ ownerId: randomUUID(), name: "Huérfano", baseText: "B" }),
-    ).rejects.toThrow();
-  });
-
-  it("NEXO-FOUNDATION-004 de extremo a extremo: revisar crea otra versión y la anterior persiste", async () => {
-    await resetData();
-    const service = new PromptProjectService(new PrismaPromptProjectRepository(prisma));
-    const project = await service.createProject({
-      ownerId: await createOwner(),
-      name: "Correo",
-      baseText: "Escribe un correo de seguimiento.",
-    });
-    const v1 = await service.addVersion(project.id, "Correo de seguimiento, tono cordial.");
-    const v2 = await service.reviseVersion(project.id, 1, "Correo de seguimiento, tono formal.");
-
-    // Un cliente nuevo simula una lectura posterior, sin estado en memoria.
-    const freshClient = createPrismaClient(requireTestDatabaseUrl());
-    try {
-      const freshService = new PromptProjectService(new PrismaPromptProjectRepository(freshClient));
-      expect(await freshService.getVersion(project.id, 1)).toEqual(v1);
-      expect(await freshService.getVersion(project.id, 2)).toEqual(v2);
-      expect((await freshService.getProject(project.id)).baseText).toBe(
-        "Escribe un correo de seguimiento.",
-      );
-    } finally {
-      await freshClient.$disconnect();
+  it("NEXO-PROMPT-602: guardar no acumula filas", async () => {
+    const { project } = await createPrompt(await createOwner(), "Base");
+    for (let revision = 1; revision <= 5; revision++) {
+      await repository.saveCurrentText({ projectId: project.id, content: `Texto ${revision}`, source: "manual" }, revision);
     }
+    expect(await prisma.promptVersion.findMany({ where: { projectId: project.id } })).toMatchObject([{ number: 6, content: "Texto 5" }]);
+  });
+
+  it("la base impide dos textos con el mismo número en un prompt", async () => {
+    const { project } = await createPrompt(await createOwner(), "Base");
+    await expect(prisma.promptVersion.create({ data: { projectId: project.id, number: 1, content: "b", source: "MANUAL" } }))
+      .rejects.toMatchObject({ code: "P2002" });
+  });
+
+  it("NEXO-PROMPT-614: el prompt que sale del límite se va con todos sus datos", async () => {
+    const ownerId = await createOwner();
+    const oldest = await createFullPrompt(ownerId, "El más antiguo");
+    const kept = await createFullPrompt(ownerId, "Se queda");
+    for (let index = 2; index < MAX_SAVED_PROMPTS; index++) await createPrompt(ownerId, `Prompt ${index}`);
+    expect(await rowCounts()).toEqual({ projects: 10, texts: 10, analyses: 2, decisions: 2, settings: 2 });
+
+    await createPrompt(ownerId, "Uno más");
+
+    expect(await rowCounts()).toEqual({ projects: 10, texts: 10, analyses: 1, decisions: 1, settings: 1 });
+    expect(await repository.findProjectById(oldest.project.id)).toBeNull();
+    expect(await analyses.findLatestByProject(kept.project.id)).toEqual(kept.analysis);
+  });
+
+  it("NEXO-PROMPT-614: si había más de 10, al crear quedan los 10 más recientes", async () => {
+    const ownerId = await createOwner();
+    // Estado anterior al límite: 13 prompts, el último creado es el más reciente.
+    for (let index = 1; index <= 13; index++) {
+      const at = new Date(Date.UTC(2026, 11, index));
+      await prisma.promptProject.create({
+        data: {
+          ownerId, name: `P${index}`, baseText: "b", createdAt: at, updatedAt: at,
+          versions: { create: [{ number: 1, content: "vieja", source: "MANUAL" }, { number: 2, content: "última", source: "GUIDED" }] },
+        },
+      });
+    }
+    expect((await repository.listRecentProjects(ownerId, MAX_SAVED_PROMPTS)).map((project) => project.name)).toEqual(["P13", "P12", "P11", "P10", "P9", "P8", "P7", "P6", "P5", "P4"]);
+    expect(await prisma.promptProject.count()).toBe(13); // Leer no borra.
+
+    await createPrompt(ownerId, "Nuevo");
+    expect((await repository.listRecentProjects(ownerId, 50)).map((project) => project.name)).toEqual(["Nuevo", "P13", "P12", "P11", "P10", "P9", "P8", "P7", "P6", "P5"]);
+    expect(await prisma.promptVersion.count()).toBe(9 * 2 + 1);
+  });
+
+  it("NEXO-PROMPT-614: si crear falla no se crea ni se borra nada", async () => {
+    const ownerId = await createOwner();
+    for (let index = 0; index < MAX_SAVED_PROMPTS; index++) await createPrompt(ownerId, `Prompt ${index}`);
+    const before = await repository.listRecentProjects(ownerId, 50);
+
+    // El propietario no existe: falla al crear.
+    await expect(createPrompt(randomUUID(), "Huérfano")).rejects.toThrow();
+    // Un disparador hace fallar el borrado, cuando el prompt nuevo ya está escrito.
+    await prisma.$executeRawUnsafe("CREATE FUNCTION fail_delete() RETURNS trigger AS $$ BEGIN RAISE EXCEPTION 'fallo provocado'; END $$ LANGUAGE plpgsql");
+    await prisma.$executeRawUnsafe("CREATE TRIGGER fail_delete BEFORE DELETE ON prompt_projects FOR EACH ROW EXECUTE FUNCTION fail_delete()");
+    try {
+      await expect(createPrompt(ownerId, "Uno más")).rejects.toThrow();
+    } finally {
+      await prisma.$executeRawUnsafe("DROP TRIGGER fail_delete ON prompt_projects");
+      await prisma.$executeRawUnsafe("DROP FUNCTION fail_delete()");
+    }
+    expect(await repository.listRecentProjects(ownerId, 50)).toEqual(before);
+    expect(await prisma.promptVersion.count()).toBe(MAX_SAVED_PROMPTS);
+  });
+});
+
+describe("NEXO-PROMPT-615: muchas peticiones a la vez sobre PostgreSQL", { timeout: 60_000 }, () => {
+  it("20 creaciones simultáneas dejan 10 prompts completos", async () => {
+    const ownerId = await createOwner();
+    const created = await Promise.all(Array.from({ length: 20 }, (_, index) => createPrompt(ownerId, `Prompt ${index}`)));
+
+    expect(await rowCounts()).toMatchObject({ projects: 10, texts: 10 });
+    const createdIds = new Set(created.map(({ project }) => project.id));
+    for (const project of await repository.listRecentProjects(ownerId, 50)) {
+      expect(createdIds.has(project.id)).toBe(true);
+      expect((await repository.findCurrentText(project.id))?.content).toBe(project.baseText);
+    }
+  });
+
+  it("guardados, análisis, decisiones y creaciones mezclados no se bloquean ni dejan datos a medias", async () => {
+    const ownerId = await createOwner();
+    const prompts = [];
+    for (let index = 0; index < MAX_SAVED_PROMPTS; index++) prompts.push(await createFullPrompt(ownerId, `Prompt ${index}`));
+
+    const work: Promise<unknown>[] = [];
+    for (let round = 0; round < 6; round++) {
+      work.push(createPrompt(ownerId, `Nuevo ${round}`));
+      for (const { project, analysis } of prompts) {
+        work.push(repository.saveCurrentText({ projectId: project.id, content: `Texto ${round} de ${project.id}`, source: "manual" }, 1));
+        work.push(repository.recordActivity(project.id));
+        work.push(repository.renameProject(project.id, `Título ${round}`));
+        work.push(drafts.saveDecision(analysis, { sectionKey: "role", state: "omitted", selectedOptions: [], customText: null, editedText: null }));
+      }
+    }
+    const results = await Promise.allSettled(work);
+
+    // Solo se admiten los rechazos previstos: conflicto, prompt ya borrado o decisión de un análisis borrado.
+    for (const result of results) {
+      if (result.status === "fulfilled") continue;
+      const expected = [PromptTextConflictError, PromptProjectNotFoundError, ValidationError].some((type) => result.reason instanceof type)
+        || (result.reason as { code?: string }).code === "P2003";
+      expect(expected, String(result.reason)).toBe(true);
+    }
+    expect(results.filter((result) => result.status === "fulfilled").length).toBeGreaterThan(MAX_SAVED_PROMPTS);
+
+    const survivors = await repository.listRecentProjects(ownerId, 50);
+    expect(survivors).toHaveLength(MAX_SAVED_PROMPTS);
+    expect(await prisma.promptVersion.count()).toBe(MAX_SAVED_PROMPTS);
+    const ids = survivors.map((project) => project.id);
+    expect(await prisma.promptAnalysis.count({ where: { projectId: { notIn: ids } } })).toBe(0);
+    for (const project of survivors) {
+      const text = await repository.findCurrentText(project.id);
+      expect(text?.revision === 1 ? text.content === project.baseText : text?.content.endsWith(project.id)).toBe(true);
+      expect(text!.revision).toBeLessThanOrEqual(2);
+    }
+  });
+
+  it("de 30 guardados sobre el mismo estado gana uno y su texto queda completo", async () => {
+    const { project } = await createPrompt(await createOwner(), "Base");
+    const texts = Array.from({ length: 30 }, (_, index) => `${index}:`.padEnd(20_000, String(index % 10)));
+    const results = await Promise.allSettled(texts.map((content) => repository.saveCurrentText({ projectId: project.id, content, source: "manual" }, 1)));
+
+    const winners = results.flatMap((result, index) => (result.status === "fulfilled" ? [texts[index]] : []));
+    expect(winners).toHaveLength(1);
+    expect(results.filter((result) => result.status === "rejected" && result.reason instanceof PromptTextConflictError)).toHaveLength(29);
+    expect(await repository.findCurrentText(project.id)).toMatchObject({ content: winners[0], revision: 2 });
+  });
+
+  it("un análisis que termina cuando su prompt ya se borró no deja nada", async () => {
+    const ownerId = await createOwner();
+    const { project, text } = await createPrompt(ownerId, "Se borrará");
+    for (let index = 0; index < MAX_SAVED_PROMPTS; index++) await createPrompt(ownerId, `Prompt ${index}`);
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    await expect(analyses.save({
+      projectId: project.id, sourceTextId: text.id, sourceRevision: 1, providerType: "anthropic", model: "m",
+      ...parsePromptAnalysisResult(validAnalysisPayload()),
+    })).rejects.toBeInstanceOf(PromptProjectNotFoundError);
+    log.mockRestore();
+    expect(await prisma.promptAnalysis.count()).toBe(0);
   });
 });

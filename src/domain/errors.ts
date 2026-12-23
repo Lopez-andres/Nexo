@@ -12,8 +12,9 @@ export class DomainError extends Error {
   }
 }
 
-export class PromptVersionConflictError extends DomainError {
-  constructor() { super("prompt_version_conflict", "La versión activa cambió. Recargue el proyecto y vuelva a analizar."); }
+/** Otra pestaña guardó antes: el texto que se quería reemplazar ya no es el vigente. */
+export class PromptTextConflictError extends DomainError {
+  constructor() { super("prompt_text_conflict", "El prompt se guardó desde otra pestaña."); }
 }
 
 export class ValidationError extends DomainError {
@@ -28,17 +29,5 @@ export class ValidationError extends DomainError {
 export class PromptProjectNotFoundError extends DomainError {
   constructor(readonly projectId: string) {
     super("prompt_project_not_found", `No existe el proyecto de prompt "${projectId}".`);
-  }
-}
-
-export class PromptVersionNotFoundError extends DomainError {
-  constructor(
-    readonly projectId: string,
-    readonly versionNumber: number,
-  ) {
-    super(
-      "prompt_version_not_found",
-      `No existe la versión ${versionNumber} del proyecto "${projectId}".`,
-    );
   }
 }

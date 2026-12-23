@@ -36,10 +36,13 @@ model PromptProject {
   @@map("prompt_projects")
 }
 
+// Texto de un prompt (ADR-008). La fila con mayor `number` es el texto vigente
+// y se actualiza en el sitio: `number` es su contador interno de revisión. Las
+// filas anteriores proceden del historial previo y ya no se consultan.
 model PromptVersion {
   id        String              @id @default(uuid()) @db.Uuid
   projectId String              @map("project_id") @db.Uuid
-  // Restrict: borrar un proyecto no puede eliminar en silencio su historial.
+  // Restrict: borrar un proyecto exige borrar antes su texto de forma explícita.
   project   PromptProject       @relation(fields: [projectId], references: [id], onDelete: Restrict)
   number    Int
   content   String
@@ -47,8 +50,7 @@ model PromptVersion {
   createdAt DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
   analyses  PromptAnalysis[]
 
-  // Garantiza números de versión únicos e incrementales por proyecto,
-  // también ante escrituras concurrentes.
+  // Impide dos textos con el mismo número en un proyecto.
   @@unique([projectId, number])
   // Destino de la clave foránea compuesta de PromptAnalysis.
   @@unique([projectId, id])
@@ -62,6 +64,8 @@ model PromptAnalysis {
   projectId       String        @map("project_id") @db.Uuid
   project         PromptProject @relation(fields: [projectId], references: [id], onDelete: Restrict)
   sourceVersionId String        @map("source_version_id") @db.Uuid
+  // Número que tenía el texto al analizarlo: la fila enlazada cambia al editar (ADR-008).
+  sourceNumber    Int           @map("source_number")
   // Clave compuesta: la versión analizada pertenece obligatoriamente al proyecto.
   sourceVersion   PromptVersion @relation(fields: [projectId, sourceVersionId], references: [projectId, id], onDelete: Restrict)
   providerType    String        @map("provider_type")

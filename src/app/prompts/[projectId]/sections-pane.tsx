@@ -1,72 +1,151 @@
 "use client";
 
-import type { PromptSectionKey } from "@/domain/prompt-analysis";
+import { useEffect, useRef } from "react";
+
 import { MAX_RESPONSE_WORDS, MAX_SECTION_TEXT_LENGTH, MIN_RESPONSE_WORDS, type SectionDecision } from "@/domain/prompt-draft";
 
+import { Banner } from "../../_components/banner";
+import { LoadingPanel, Spinner } from "../../_components/loading-panel";
+import { playSound } from "../../_components/sounds";
 import styles from "../../_components/studio.module.css";
-import { Banner, PaneLoad, type Busy, type Msg } from "./studio-parts";
+import type { SectionView } from "../analysis-view";
+import {
+  hasSectionChange, isAnalysisStale, nextPending, pendingSections, previousAsked,
+  type LengthFields, type PromptSession, type PromptSessionState,
+} from "../prompt-session";
+import { SECTION_LABELS } from "../section-labels";
 
-export interface SectionView {
-  readonly key: PromptSectionKey;
-  readonly label: string;
-  readonly status: "complete" | "missing" | "unclear";
-  readonly text: string | null;
-  readonly question: string | null;
-  readonly options: readonly string[];
-}
-
-export interface AnalysisView {
-  readonly sourceVersionNumber: number | null;
-  readonly providerLabel: string;
-  readonly model: string;
-  readonly createdAtIso: string;
-  readonly createdAtLabel: string;
-  readonly sections: readonly SectionView[];
-}
-
-export const STATUS_LABELS = { complete: "Completa", missing: "Falta", unclear: "Necesita aclaración" } as const;
-export const DECISION_LABELS = { pending: "Pendiente", confirmed: "Confirmada", answered: "Respondida", omitted: "Omitida" } as const;
-
-export interface LengthSettingsView { readonly maxWords: string; readonly exclude: boolean }
+const STATUS_LABELS = { complete: "Detectada en tu texto", missing: "Falta en tu texto", unclear: "Necesita aclaración" } as const;
+const DECISION_LABELS = { pending: "Pendiente", confirmed: "Confirmada", answered: "Respondida", omitted: "Omitida" } as const;
 
 interface Props {
-  readonly analysis: AnalysisView | null;
-  readonly stale: boolean;
-  readonly activeVersionNumber: number;
-  readonly decisions: readonly SectionDecision[];
-  readonly collecting: boolean;
-  readonly collectOrder: readonly PromptSectionKey[];
-  readonly activeKey: PromptSectionKey;
-  readonly busy: Busy | null;
-  readonly message: Msg | null;
-  readonly settings: LengthSettingsView;
-  readonly settingsDirty: boolean;
-  readonly onSettings: (settings: LengthSettingsView) => void;
-  readonly onSaveSettings: () => void;
-  readonly onAnalyze: () => void;
-  readonly onEdit: (key: PromptSectionKey, update: Partial<SectionDecision>) => void;
-  readonly onBack: () => void;
-  readonly onStep: (action: "next" | "skip") => void;
-  readonly onApply: (state: "confirmed" | "answered" | "omitted") => void;
-  readonly onResume: () => void;
+  readonly session: PromptSession;
+  readonly state: PromptSessionState;
 }
 
-function Options({ section, decision, disabled, onEdit }: { section: SectionView; decision: SectionDecision; disabled: boolean; onEdit: Props["onEdit"] }) {
+/**
+ * Preguntas por sección (NEXO-UI-005 y 006, NEXO-PROMPT-607 y 610). Antes de
+ * terminar avanza por lo que falta; después, cambiar una respuesta ajusta solo
+ * esa parte del texto.
+ */
+export function SectionsPane({ session, state }: Props) {
+  const { analysis, operation, activeKey } = state;
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const moveFocus = useRef(false);
+
+  // Al avanzar con los botones, el foco pasa a la nueva pregunta para que se lea.
+  useEffect(() => {
+    if (!moveFocus.current) return;
+    moveFocus.current = false;
+    headingRef.current?.focus({ preventScroll: true });
+  }, [activeKey]);
+
+  if (operation?.kind === "analyze") {
+    return <div className={styles.paneScroll}><LoadingPanel kind="prompts.analyze" startedAt={operation.startedAt} skeleton /></div>;
+  }
+
+  if (!analysis) {
+    return (
+      <>
+        <div className={styles.paneScroll}>
+          <h2>Analiza tu prompt</h2>
+          <p className={styles.q}>Identifico rol, tarea, audiencia, contexto, tono, formato y ejemplos, y te pregunto solo lo que falte.</p>
+          <p className={styles.hint}>El texto se envía al proveedor de IA solo cuando pulsas «Analizar prompt». El análisis no lo cambia.</p>
+          <Banner message={state.panelMessage} />
+        </div>
+        <div className={styles.stepnav}>
+          <span className={styles.grow} />
+          <button type="button" className={styles.btn} onClick={() => void session.analyze()} disabled={operation !== null}>Analizar prompt</button>
+        </div>
+      </>
+    );
+  }
+
+  const index = analysis.sections.findIndex((section) => section.key === activeKey);
+  const section = analysis.sections[index]!;
+  const decision = state.decisions[index]!;
+  const saved = state.savedDecisions[index]!;
+  const busy = operation !== null || state.stepping;
+  const next = nextPending(state, activeKey);
+  const previous = previousAsked(state, activeKey);
+  const missing = pendingSections(state).length;
+
+  function step(action: "next" | "skip") {
+    if (next) {
+      moveFocus.current = true;
+      playSound("next");
+    }
+    void session.step(action);
+  }
+
+  function back() {
+    if (!previous) return;
+    moveFocus.current = true;
+    playSound("back");
+    session.goTo(previous);
+  }
+
+  return (
+    <>
+      <div key={activeKey} className={styles.paneScroll}>
+        <p className={styles.statusLine}>
+          {state.finished
+            ? "Tu prompt está escrito en la hoja. Si cambias una respuesta, solo se ajusta esa parte."
+            : `Paso ${index + 1} de 7 · ${missing === 0 ? "no falta nada por definir" : missing === 1 ? "falta 1 por definir" : `faltan ${missing} por definir`}`}
+        </p>
+        <h2 id="step-title" ref={headingRef} tabIndex={-1}>{SECTION_LABELS[activeKey]}</h2>
+        <p className={styles.hint}>{STATUS_LABELS[section.status]} · {DECISION_LABELS[saved.state]}</p>
+        {section.status === "complete"
+          ? <p className={styles.sourceText}>{section.text}</p>
+          : <p className={styles.q}>{section.question}</p>}
+        <Options section={section} decision={decision} disabled={busy} session={session} />
+        {activeKey === "format" && <ResponseLength length={state.length} disabled={busy} onChange={(length) => session.editLength(length)} />}
+        <Banner message={state.panelMessage} />
+        {isAnalysisStale(state) && <Banner message={{ kind: "warn", text: "Cambiaste el texto después del análisis. Puedes seguir con estas preguntas o volver a analizarlo." }} />}
+        {(state.finished || isAnalysisStale(state)) && (
+          <p className={styles.actions}>
+            <button type="button" className={`${styles.btn} ${styles.ghost} ${styles.sm}`} onClick={() => void session.analyze()} disabled={busy}>Volver a analizar</button>
+            <span className={styles.hint}>Lee el texto actual y empieza las preguntas de nuevo.</span>
+          </p>
+        )}
+      </div>
+      {state.finished ? (
+        <div className={styles.stepnav}>
+          <span className={styles.grow} />
+          <button type="button" className={`${styles.btn} ${styles.ghost}`} onClick={() => void session.applySection("omit")} disabled={busy || saved.state === "omitted"}>Omitir sección</button>
+          <button type="button" className={styles.btn} onClick={() => void session.applySection("answer")} disabled={busy || !hasSectionChange(state)}>
+            {operation?.kind === "adjust" && <Spinner />}Aplicar cambio
+          </button>
+        </div>
+      ) : (
+        <div className={styles.stepnav}>
+          {previous && <button type="button" className={`${styles.btn} ${styles.ghost}`} onClick={back} disabled={busy}>Atrás</button>}
+          <span className={styles.grow} />
+          <button type="button" className={`${styles.btn} ${styles.ghost}`} onClick={() => step("skip")} disabled={busy}>Omitir</button>
+          <button type="button" className={styles.btn} onClick={() => step("next")} disabled={busy}>
+            {operation?.kind === "write" && <Spinner />}{next ? "Siguiente" : "Terminar"}
+          </button>
+        </div>
+      )}
+    </>
+  );
+}
+
+function Options({ section, decision, disabled, session }: { readonly section: SectionView; readonly decision: SectionDecision; readonly disabled: boolean; readonly session: PromptSession }) {
   const isComplete = section.status === "complete";
+  const { selectedOptions } = decision;
   return (
     <>
       {section.options.length > 0 && (
         <fieldset className={styles.opts} disabled={disabled}>
-          <legend className={styles.srOnly}>Opciones sugeridas para {section.label}</legend>
+          <legend className={styles.hint}>Elige una o varias, o escribe la tuya.</legend>
           {section.options.map((option) => (
             <label key={option} className={styles.opt}>
               <input
                 type="checkbox"
-                checked={decision.selectedOptions.includes(option)}
-                onChange={(event) => onEdit(section.key, {
-                  selectedOptions: event.target.checked
-                    ? section.options.filter((item) => item === option || decision.selectedOptions.includes(item))
-                    : decision.selectedOptions.filter((item) => item !== option),
+                checked={selectedOptions.includes(option)}
+                onChange={(event) => session.editDecision({
+                  selectedOptions: section.options.filter((item) => (item === option ? event.target.checked : selectedOptions.includes(item))),
                 })}
               />
               <span>{option}</span>
@@ -75,15 +154,13 @@ function Options({ section, decision, disabled, onEdit }: { section: SectionView
         </fieldset>
       )}
       <div className={styles.custom}>
-        <label className={styles.lab} htmlFor={`custom-${section.key}`}>
-          {isComplete ? "Editar el texto (opcional)" : "Tu respuesta (opcional)"}
-        </label>
+        <label className={styles.lab} htmlFor={`custom-${section.key}`}>{isComplete ? "Editar el texto (opcional)" : "Tu respuesta (opcional)"}</label>
         <textarea
           id={`custom-${section.key}`}
           className={styles.textarea}
           maxLength={MAX_SECTION_TEXT_LENGTH}
           value={(isComplete ? decision.editedText : decision.customText) ?? ""}
-          onChange={(event) => onEdit(section.key, isComplete ? { editedText: event.target.value } : { customText: event.target.value })}
+          onChange={(event) => session.editDecision(isComplete ? { editedText: event.target.value } : { customText: event.target.value })}
           placeholder={isComplete ? "Déjalo vacío para usar el texto detectado" : "Escribe la tuya si ninguna opción encaja"}
           disabled={disabled}
         />
@@ -92,144 +169,29 @@ function Options({ section, decision, disabled, onEdit }: { section: SectionView
   );
 }
 
-/**
- * Pestaña «Secciones» (NEXO-UI-005 y 006): pregunta solo lo que falta, una
- * sección a la vez, y permite revisar cualquier sección desde la franja.
- */
-export function SectionsPane(props: Props) {
-  const { analysis, stale, activeVersionNumber, decisions, collecting, collectOrder, activeKey, busy, message } = props;
-  const disabled = busy !== null;
-
-  if (!analysis) {
-    return (
-      <>
-        <div className={styles.paneScroll}>
-          {busy === "analyze" ? <PaneLoad text={`Analizando v${activeVersionNumber}…`} sub="Identifico las siete secciones y qué falta preguntarte." /> : null}
-          <h2>Analiza tu prompt</h2>
-          <p className={styles.q}>Identifico rol, tarea, audiencia, contexto, tono, formato y ejemplos, y te pregunto solo lo que falte.</p>
-          <p className={styles.hint}>El texto de v{activeVersionNumber} se envía al proveedor de IA solo cuando pulsas «Analizar prompt». El análisis no cambia tu prompt.</p>
-          <Banner message={message} />
-        </div>
-        <div className={styles.stepnav}>
-          <span className={styles.grow} />
-          <button type="button" className={styles.btn} onClick={props.onAnalyze} disabled={disabled || activeVersionNumber === 0}>
-            {busy === "analyze" ? "Analizando…" : "Analizar prompt"}
-          </button>
-        </div>
-      </>
-    );
-  }
-
-  const index = analysis.sections.findIndex((section) => section.key === activeKey);
-  const section = analysis.sections[index]!;
-  const decision = decisions[index]!;
-  const pendingCount = decisions.filter((item) => item.state === "pending").length;
-  const pendingToAsk = analysis.sections.filter((item, position) => item.status !== "complete" && decisions[position]?.state === "pending").length;
-
-  if (stale) {
-    return (
-      <>
-        <div className={styles.paneScroll}>
-          {busy === "analyze" ? <PaneLoad text={`Analizando v${activeVersionNumber}…`} /> : null}
-          <h2>Tu prompt está en la hoja</h2>
-          <p className={styles.q}>La versión activa es v{activeVersionNumber}. Cópiala o descárgala desde la hoja de la derecha.</p>
-          <p className={styles.hint}>
-            ¿Quieres afinarla? Usa «Ajuste libre» en la hoja, o vuelve a analizar v{activeVersionNumber} para revisar sus secciones una por una.
-          </p>
-          <Banner message={message} />
-        </div>
-        <div className={styles.stepnav}>
-          <span className={styles.grow} />
-          <button type="button" className={`${styles.btn} ${styles.ghost}`} onClick={props.onAnalyze} disabled={disabled}>Analizar v{activeVersionNumber} de nuevo</button>
-        </div>
-      </>
-    );
-  }
-
-  if (collecting && collectOrder.includes(activeKey)) {
-    const position = collectOrder.indexOf(activeKey);
-    const ready = collectOrder.filter((key) => decisions.find((item) => item.sectionKey === key)?.state !== "pending").length;
-    const last = position === collectOrder.length - 1;
-    return (
-      <>
-        <div className={styles.paneScroll}>
-          {busy === "preview" || busy === "rewrite" || busy === "confirm" ? <PaneLoad text="Escribiendo tu prompt…" /> : null}
-          <p className={styles.statusLine}>Sección {position + 1} de {collectOrder.length} por definir · {ready} {ready === 1 ? "lista" : "listas"}</p>
-          <h2 id="step-title" tabIndex={-1}>{section.label}</h2>
-          <p className={styles.q}>{section.question ?? `Define ${section.label.toLowerCase()}.`}</p>
-          <p className={styles.hint}>Elige una o varias opciones, o escribe la tuya. No se genera nada todavía.</p>
-          <Options section={section} decision={decision} disabled={disabled} onEdit={props.onEdit} />
-          <p className={styles.hint}>Al terminar, la IA escribe un prompt completo con todo lo que elegiste y lo deja en la hoja, listo para copiar.</p>
-          <Banner message={message} />
-        </div>
-        <div className={styles.stepnav}>
-          {position > 0 && <button type="button" className={`${styles.btn} ${styles.ghost}`} onClick={props.onBack} disabled={disabled}>Atrás</button>}
-          <span className={styles.grow} />
-          <button type="button" className={`${styles.btn} ${styles.ghost}`} onClick={() => props.onStep("skip")} disabled={disabled}>Omitir</button>
-          <button type="button" className={styles.btn} onClick={() => props.onStep("next")} disabled={disabled}>
-            {last ? "Terminar" : "Siguiente"}
-          </button>
-        </div>
-      </>
-    );
-  }
-
-  const isComplete = section.status === "complete";
+function ResponseLength({ length, disabled, onChange }: { readonly length: LengthFields; readonly disabled: boolean; readonly onChange: (length: LengthFields) => void }) {
   return (
-    <>
-      <div className={styles.paneScroll}>
-        {busy === "preview" || busy === "rewrite" || busy === "confirm" ? <PaneLoad text="Escribiendo tu prompt…" /> : null}
-        <p className={styles.statusLine}>
-          {pendingCount === 0 ? "Las 7 secciones están resueltas. Ajusta lo que quieras." : `Quedan ${pendingCount} ${pendingCount === 1 ? "sección" : "secciones"} por definir.`}
-        </p>
-        {(
-          <div className={styles.actions}>
-            <button type="button" className={`${styles.btn} ${styles.sm}`} onClick={props.onResume} disabled={disabled}>
-              {pendingToAsk > 0 ? "Definir las que faltan" : "Escribir el prompt"}
-            </button>
-          </div>
-        )}
-        <h2 id="step-title" tabIndex={-1}>{section.label}</h2>
-        <p className={styles.hint}>{STATUS_LABELS[section.status]} en tu prompt · {DECISION_LABELS[decision.state]}</p>
-        {isComplete
-          ? <p className={styles.sourceText}>{section.text}</p>
-          : <p className={styles.q}>{section.question}</p>}
-        {decision.state === "omitted" && <p className={styles.hint}>Omitida: no se incluye en el borrador.</p>}
-        <Options section={section} decision={decision} disabled={disabled} onEdit={props.onEdit} />
-
-        <details className={styles.details}>
-          <summary>Extensión de la respuesta</summary>
-          <div>
-            <label className={styles.lab} htmlFor="max-words">Máximo de palabras (opcional)</label>
-            <input
-              id="max-words"
-              className={styles.input}
-              type="number"
-              min={MIN_RESPONSE_WORDS}
-              max={MAX_RESPONSE_WORDS}
-              value={props.settings.maxWords}
-              onChange={(event) => props.onSettings({ ...props.settings, maxWords: event.target.value })}
-              disabled={disabled}
-            />
-            <label className={styles.opt}>
-              <input type="checkbox" checked={props.settings.exclude} onChange={(event) => props.onSettings({ ...props.settings, exclude: event.target.checked })} disabled={disabled} />
-              <span>Excluir código, JSON y tablas del conteo</span>
-            </label>
-            <p className={styles.hint}>Entre {MIN_RESPONSE_WORDS} y {MAX_RESPONSE_WORDS.toLocaleString("es")}. Los modelos cumplen los límites de forma aproximada.</p>
-            <div className={styles.actions}>
-              <button type="button" className={`${styles.btn} ${styles.ghost} ${styles.sm}`} onClick={props.onSaveSettings} disabled={disabled || !props.settingsDirty}>Guardar extensión</button>
-            </div>
-          </div>
-        </details>
-        <Banner message={message} />
+    <details className={styles.details} open={length.maxWords !== "" || undefined}>
+      <summary>Extensión de la respuesta</summary>
+      <div>
+        <label className={styles.lab} htmlFor="max-words">Máximo de palabras (opcional)</label>
+        <input
+          id="max-words"
+          className={styles.input}
+          type="number"
+          min={MIN_RESPONSE_WORDS}
+          max={MAX_RESPONSE_WORDS}
+          value={length.maxWords}
+          onChange={(event) => onChange({ ...length, maxWords: event.target.value })}
+          aria-describedby="max-words-hint"
+          disabled={disabled}
+        />
+        <p id="max-words-hint" className={styles.hint}>Entre {MIN_RESPONSE_WORDS} y {MAX_RESPONSE_WORDS.toLocaleString("es")}. Los modelos cumplen los límites de forma aproximada.</p>
+        <label className={styles.opt}>
+          <input type="checkbox" checked={length.exclude} onChange={(event) => onChange({ ...length, exclude: event.target.checked })} disabled={disabled} />
+          <span>Excluir código, JSON y tablas del conteo</span>
+        </label>
       </div>
-      <div className={styles.stepnav}>
-        <button type="button" className={`${styles.btn} ${styles.ghost}`} onClick={() => props.onApply("omitted")} disabled={disabled || decision.state === "omitted"}>Omitir sección</button>
-        <span className={styles.grow} />
-        {isComplete
-          ? <button type="button" className={styles.btn} onClick={() => props.onApply(decision.editedText?.trim() ? "answered" : "confirmed")} disabled={disabled}>Confirmar sección</button>
-          : <button type="button" className={styles.btn} onClick={() => props.onApply("answered")} disabled={disabled}>Aplicar</button>}
-      </div>
-    </>
+    </details>
   );
 }

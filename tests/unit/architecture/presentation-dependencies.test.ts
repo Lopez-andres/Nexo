@@ -66,12 +66,11 @@ describe("Dependencias de la presentación (NEXO-PROMPT-209)", () => {
       "src/app/prompts/prompt-start.tsx",
       "src/app/skills/skill-workspace.tsx",
     ]);
-    // El panel solo avisa al estudio; el estudio llama a la acción de servidor.
-    const studio = readFileSync(path.join(APP_DIR, "prompts", "[projectId]", "studio.tsx"), "utf8");
-    expect(studio).toContain('from "../analysis-actions"');
-    expect(studio).toMatch(/^\s*["']use client["']/);
+    // El panel solo avisa a la sesión del prompt; ella recibe la acción de servidor.
+    expect(readFileSync(path.join(APP_DIR, "prompts", "prompt-sessions.ts"), "utf8")).toContain('from "./analysis-actions"');
+    expect(readFileSync(path.join(APP_DIR, "prompts", "[projectId]", "studio.tsx"), "utf8")).toMatch(/^\s*["']use client["']/);
     expect(readFileSync(path.join(APP_DIR, "prompts", "[projectId]", "sections-pane.tsx"), "utf8")).not.toMatch(/actions"/);
-    // La entrada solo crea el proyecto; el análisis empieza en el estudio.
+    // La entrada solo crea el prompt; el análisis empieza en el estudio.
     const start = readFileSync(path.join(APP_DIR, "prompts", "prompt-start.tsx"), "utf8");
     expect(start).toContain('from "./actions"');
     expect(start).not.toContain("analysis-actions");

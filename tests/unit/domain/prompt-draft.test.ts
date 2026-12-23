@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assembleDraft, validateSectionDecision, type SectionDecision } from "../../../src/domain/prompt-draft";
+import { assembleDraft, sectionChangeInstruction, validateSectionDecision, type SectionDecision } from "../../../src/domain/prompt-draft";
 import { parsePromptAnalysisResult } from "../../../src/domain/prompt-analysis";
 import { validAnalysisPayload } from "../../support/analysis-fixtures";
 
@@ -39,5 +39,20 @@ describe("prompt draft", () => {
   it("NEXO-PROMPT-318: warns on long markdown without blocking", () => {
     const changed = decisions.map((d) => d.sectionKey === "role" || d.sectionKey === "audience" || d.sectionKey === "context" || d.sectionKey === "examples" ? { ...d, state: "answered" as const, customText: "a".repeat(4000) } : d);
     expect(assembleDraft(analysis, changed, settings).warning).toBe(true);
+  });
+  it("NEXO-PROMPT-607: la instrucción de una sección contiene solo su respuesta", () => {
+    const role = analysis.sections[0]!;
+    const answered = { ...decisions[0]!, state: "answered" as const, selectedOptions: ["Editor"], customText: "Con humor" };
+    const change = sectionChangeInstruction({ label: "Rol", section: role, decision: answered });
+    expect(change).toContain("solo lo relativo a «Rol»");
+    expect(change).toContain("- Editor\n- Con humor");
+    expect(change).toContain("editado a mano");
+    expect(change).not.toMatch(/extensión|Tres viñetas/);
+    expect(sectionChangeInstruction({ label: "Rol", section: role, decision: decisions[0]! })).toMatch(/^Quita del prompt la sección «Rol»/);
+  });
+  it("NEXO-PROMPT-607: el límite de extensión solo va si cambió", () => {
+    const format = { label: "Formato", section: analysis.sections[5]!, decision: { ...decisions[5]!, state: "confirmed" as const } };
+    expect(sectionChangeInstruction({ ...format, settings: { maxWords: 200, excludeStructured: false } })).toContain("no debe superar las 200 palabras");
+    expect(sectionChangeInstruction({ ...format, settings })).toContain("Quita cualquier límite");
   });
 });

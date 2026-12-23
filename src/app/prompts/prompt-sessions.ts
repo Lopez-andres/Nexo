@@ -1,0 +1,72 @@
+import type { PromptProposal } from "@/domain/prompt-improvement";
+
+import { trackAiCall } from "../_components/activity";
+import type { SoundName } from "../_components/sounds";
+import { saveTextAction } from "./actions";
+import { analyzePromptAction } from "./analysis-actions";
+import { previewDraftAction, saveDraftDecisionAction, saveDraftSettingsAction } from "./draft-actions";
+import { improvePromptAction } from "./improvement-actions";
+import { PromptSession, type PromptOperation, type PromptSessionData, type PromptSessionServices } from "./prompt-session";
+
+/**
+ * Prompts abiertos en esta pestaña. Solo en memoria: ir a Skills y volver
+ * retoma el trabajo, y recargar parte de lo guardado en la base.
+ */
+
+const DONE_SOUND: Record<PromptOperation, SoundName> = { analyze: "levelup", write: "levelup", adjust: "coin" };
+
+async function improve(input: Parameters<typeof improvePromptAction>[0]) {
+  const result = await improvePromptAction(input);
+  return result.ok ? { ok: true as const, data: (result.data as { readonly data: PromptProposal }).data } : result;
+}
+
+const services: PromptSessionServices = {
+  saveText: (input) => saveTextAction(input).then((result) => { historyChanged = true; return result; }),
+  analyze: (projectId) => analyzePromptAction({ projectId }).then((result) => { historyChanged = true; return result; }),
+  saveDecision: (projectId, analysisId, decision) => saveDraftDecisionAction({ projectId, analysisId, decision }),
+  saveSettings: (projectId, analysisId, settings) => saveDraftSettingsAction({ projectId, analysisId, settings }),
+  preview: (projectId, analysisId) => previewDraftAction({ projectId, analysisId }),
+  rewrite: (projectId, draft) => improve({ projectId, action: "rewrite", content: draft }),
+  adjust: (projectId, instruction) => improve({ projectId, action: "adjust", instruction }),
+  track: (kind) => trackAiCall("prompts", `prompts.${kind}`, DONE_SOUND[kind]),
+  now: () => Date.now(),
+};
+
+const sessions = new Map<string, PromptSession>();
+let historyChanged = false;
+
+/** El historial cambió desde la última vez que se mostró: el navegador podría tener una copia vieja. */
+export function takeHistoryChange(): boolean {
+  const changed = historyChanged;
+  historyChanged = false;
+  return changed;
+}
+
+export function markHistoryChanged(): void {
+  historyChanged = true;
+}
+
+export function openPromptSession(data: PromptSessionData): PromptSession {
+  // En el servidor no se comparte nada entre peticiones.
+  if (typeof window === "undefined") return new PromptSession(data, services);
+  const open = sessions.get(data.projectId);
+  if (open) {
+    open.hydrate(data);
+    return open;
+  }
+  if (sessions.size === 0) watchPage();
+  const session = new PromptSession(data, services);
+  sessions.set(data.projectId, session);
+  return session;
+}
+
+/** Al ocultar la página se guarda lo pendiente; al cerrarla con algo a medias, el navegador avisa. */
+function watchPage(): void {
+  const flushAll = () => { for (const session of sessions.values()) if (session.hasUnsavedText()) void session.flush(); };
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flushAll(); });
+  window.addEventListener("pagehide", flushAll);
+  window.addEventListener("beforeunload", (event) => {
+    if (![...sessions.values()].some((session) => session.hasUnsavedText() || session.getState().operation)) return;
+    event.preventDefault();
+  });
+}

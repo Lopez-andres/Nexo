@@ -12,7 +12,8 @@ export class InMemoryPromptAnalysisRepository implements PromptAnalysisRepositor
     const analysis: PromptAnalysis = Object.freeze({
       id: randomUUID(),
       projectId: input.projectId,
-      sourceVersionId: input.sourceVersionId,
+      sourceTextId: input.sourceTextId,
+      sourceRevision: input.sourceRevision,
       providerType: input.providerType,
       model: input.model,
       language: input.language,

@@ -1,6 +1,9 @@
 import { DomainError } from "./errors";
 import { readProviderJson } from "./provider-json";
 
+/** Cabe la respuesta completa de una sección cuando se aplica como un cambio. */
+export const MAX_ADJUSTMENT_LENGTH = 10_000;
+
 export type FindingSeverity = "high" | "medium" | "low";
 export interface PromptFinding { readonly severity: FindingSeverity; readonly evidence: string; readonly issue: string; readonly suggestion: string }
 export interface PromptTechnique { readonly id: string; readonly name: string; readonly purpose: string; readonly instruction: string }

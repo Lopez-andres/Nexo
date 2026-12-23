@@ -1,4 +1,5 @@
 import { ValidationError } from "./errors";
+import { toWellFormed } from "./validation";
 
 /**
  * Borrador de una Agent Skill (SPEC-SKILL-001). Vive solo en la sesión del
@@ -130,8 +131,7 @@ export function hasBlockingIssues(issues: readonly SkillIssue[]): boolean {
  * línea y párrafo, BOM y sustitutos sueltos (estos se reemplazan por U+FFFD).
  */
 export function yamlQuoted(value: string): string {
-  const wellFormed = value.replaceAll(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "\uFFFD");
-  return JSON.stringify(wellFormed).replaceAll(/[\u007F-\u009F\u2028\u2029\uFEFF]/g, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`);
+  return JSON.stringify(toWellFormed(value)).replaceAll(/[\u007F-\u009F\u2028\u2029\uFEFF]/g, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`);
 }
 
 /**

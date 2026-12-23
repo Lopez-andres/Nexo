@@ -8,6 +8,8 @@ import {
 import type { PromptProjectId } from "@/domain/prompt-project";
 import type { PrismaClient, PromptAnalysis as DbPromptAnalysis } from "@/generated/prisma/client";
 
+import { lockProject } from "./prisma-prompt-project-repository";
+
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function toProviderType(value: string): AiProviderType {
@@ -23,7 +25,8 @@ function toAnalysis(row: DbPromptAnalysis): PromptAnalysis {
   return {
     id: row.id,
     projectId: row.projectId,
-    sourceVersionId: row.sourceVersionId,
+    sourceTextId: row.sourceVersionId,
+    sourceRevision: row.sourceNumber,
     providerType: toProviderType(row.providerType),
     model: row.model,
     createdAt: row.createdAt,
@@ -36,15 +39,19 @@ export class PrismaPromptAnalysisRepository implements PromptAnalysisRepository 
   constructor(private readonly prisma: PrismaClient) {}
 
   async save(input: NewPromptAnalysis): Promise<PromptAnalysis> {
-    const row = await this.prisma.promptAnalysis.create({
-      data: {
-        projectId: input.projectId,
-        sourceVersionId: input.sourceVersionId,
-        providerType: input.providerType,
-        model: input.model,
-        language: input.language,
-        sections: input.sections.map((s) => ({ ...s, options: [...s.options] })),
-      },
+    const row = await this.prisma.$transaction(async (tx) => {
+      await lockProject(tx, input.projectId);
+      return tx.promptAnalysis.create({
+        data: {
+          projectId: input.projectId,
+          sourceVersionId: input.sourceTextId,
+          sourceNumber: input.sourceRevision,
+          providerType: input.providerType,
+          model: input.model,
+          language: input.language,
+          sections: input.sections.map((s) => ({ ...s, options: [...s.options] })),
+        },
+      });
     });
     return toAnalysis(row);
   }

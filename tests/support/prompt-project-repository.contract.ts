@@ -2,13 +2,16 @@ import { randomUUID } from "node:crypto";
 
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { PromptProjectNotFoundError } from "@/domain/errors";
+import { PromptProjectNotFoundError, PromptTextConflictError } from "@/domain/errors";
 import type { PromptProjectRepository } from "@/domain/ports/prompt-project-repository";
+import { MAX_SAVED_PROMPTS } from "@/domain/prompt-project";
 
 export interface RepositoryFixture {
   readonly repository: PromptProjectRepository;
-  /** Id de un usuario existente que puede ser propietario de proyectos. */
+  /** Id de un usuario existente que puede ser propietario de prompts. */
   readonly ownerId: string;
+  /** Otro usuario existente. */
+  readonly otherOwnerId: string;
 }
 
 /**
@@ -22,149 +25,108 @@ export function describePromptProjectRepositoryContract(
   describe(`Contrato PromptProjectRepository: ${label}`, () => {
     let repository: PromptProjectRepository;
     let ownerId: string;
+    let otherOwnerId: string;
 
     beforeEach(async () => {
-      ({ repository, ownerId } = await setup());
+      ({ repository, ownerId, otherOwnerId } = await setup());
     });
 
-    const newProject = (baseText = "Resume este texto en tres viñetas.") =>
-      repository.createProject({ ownerId, name: "Resumen", baseText });
+    const create = (baseText = "Resume este texto en tres viñetas.", owner = ownerId) =>
+      repository.createProject({ ownerId: owner, name: baseText.trim().slice(0, 20), baseText });
+    /** Los instantes se guardan en milisegundos: sin pausa, dos actividades pueden empatar. */
+    const pause = () => new Promise((resolve) => setTimeout(resolve, 4));
+    const createMany = async (count: number, owner = ownerId) => {
+      const ids: string[] = [];
+      for (let index = 1; index <= count; index++) {
+        ids.push((await create(`Prompt ${index}`, owner)).project.id);
+        await pause();
+      }
+      return ids;
+    };
+    const recentIds = async (owner = ownerId) => (await repository.listRecentProjects(owner, 50)).map((project) => project.id);
 
-    it("escribe y lee un proyecto conservando su texto base", async () => {
-      const created = await newProject();
-      const found = await repository.findProjectById(created.id);
-
-      expect(found).toEqual(created);
-      expect(found?.ownerId).toBe(ownerId);
-      expect(found?.baseText).toBe("Resume este texto en tres viñetas.");
-    });
-
-    it("NEXO-PROMPT-203: crea el proyecto junto a su v1 manual con el texto base exacto", async () => {
+    it("NEXO-PROMPT-203: crea el prompt junto a su texto exacto (espacios, saltos y Unicode)", async () => {
       const baseText = "  Actúa como editor.\n\n\tRevisa «este» texto 📝  ";
-      const { project, initialVersion } = await repository.createProjectWithInitialVersion({
-        ownerId,
-        name: "Editor",
-        baseText,
-      });
+      const { project, text } = await create(baseText);
 
-      expect(project.baseText).toBe(baseText);
-      expect(initialVersion).toMatchObject({
-        projectId: project.id,
-        number: 1,
-        content: baseText,
-        source: "manual",
-      });
+      expect(project).toMatchObject({ ownerId, baseText });
+      expect(text).toMatchObject({ projectId: project.id, revision: 1, content: baseText, source: "manual" });
       expect(await repository.findProjectById(project.id)).toEqual(project);
-      expect(await repository.listVersions(project.id)).toEqual([initialVersion]);
+      expect(await repository.findCurrentText(project.id)).toEqual(text);
     });
 
-    it("NEXO-PROMPT-205: tras la v1 inicial, una versión nueva es v2 y v1 no cambia", async () => {
-      const { project, initialVersion } = await repository.createProjectWithInitialVersion({
-        ownerId,
-        name: "P",
-        baseText: "Base",
-      });
-      const v2 = await repository.appendVersion({
-        projectId: project.id,
-        content: "Base mejorada",
-        source: "manual",
-      });
+    it("NEXO-PROMPT-602: guardar reemplaza el texto vigente y conserva el prompt original", async () => {
+      const { project, text } = await create("Base");
+      const saved = await repository.saveCurrentText({ projectId: project.id, content: "Base mejorada", source: "guided" }, 1);
 
-      expect(v2.number).toBe(2);
-      expect(await repository.findVersion(project.id, 1)).toEqual(initialVersion);
+      expect(saved).toEqual({ ...text, content: "Base mejorada", source: "guided", revision: 2 });
+      expect(await repository.findCurrentText(project.id)).toEqual(saved);
       expect((await repository.findProjectById(project.id))?.baseText).toBe("Base");
     });
 
-    it("devuelve null para un proyecto inexistente", async () => {
-      expect(await repository.findProjectById(randomUUID())).toBeNull();
+    it("NEXO-PROMPT-605: guardar sobre una revisión vieja no cambia nada", async () => {
+      const { project } = await create();
+      const saved = await repository.saveCurrentText({ projectId: project.id, content: "De otra pestaña", source: "manual" }, 1);
+
+      await expect(repository.saveCurrentText({ projectId: project.id, content: "Atrasado", source: "manual" }, 1))
+        .rejects.toBeInstanceOf(PromptTextConflictError);
+      expect(await repository.findCurrentText(project.id)).toEqual(saved);
     });
 
-    it("NEXO-FOUNDATION-003: la versión queda relacionada con el proyecto y conserva el texto base", async () => {
-      const project = await newProject();
-      const version = await repository.appendVersion({
-        projectId: project.id,
-        content: "Resume el texto en tres viñetas de máximo 15 palabras.",
-        source: "manual",
-      });
+    it("NEXO-PROMPT-615: de varios guardados simultáneos sobre el mismo estado solo gana uno", async () => {
+      const { project } = await create();
+      const results = await Promise.allSettled(Array.from({ length: 8 }, (_, index) =>
+        repository.saveCurrentText({ projectId: project.id, content: `Texto ${index}`, source: "manual" }, 1)));
 
-      expect(version.projectId).toBe(project.id);
-      expect(version.number).toBe(1);
-      expect(version.source).toBe("manual");
-
-      const reloaded = await repository.findProjectById(project.id);
-      expect(reloaded?.baseText).toBe(project.baseText);
-      expect(await repository.findVersion(project.id, 1)).toEqual(version);
+      const won = results.filter((result) => result.status === "fulfilled");
+      expect(won).toHaveLength(1);
+      for (const result of results) if (result.status === "rejected") expect(result.reason).toBeInstanceOf(PromptTextConflictError);
+      expect(await repository.findCurrentText(project.id)).toEqual(won[0]!.value);
     });
 
-    it("numera las versiones de forma incremental y las lista en orden ascendente", async () => {
-      const project = await newProject();
-      for (const content of ["v1", "v2", "v3"]) {
-        await repository.appendVersion({ projectId: project.id, content, source: "manual" });
-      }
-
-      const versions = await repository.listVersions(project.id);
-      expect(versions.map((v) => v.number)).toEqual([1, 2, 3]);
-      expect(versions.map((v) => v.content)).toEqual(["v1", "v2", "v3"]);
-    });
-
-    it("numera las versiones de forma independiente en cada proyecto", async () => {
-      const a = await newProject();
-      const b = await newProject();
-      await repository.appendVersion({ projectId: a.id, content: "a1", source: "manual" });
-      await repository.appendVersion({ projectId: a.id, content: "a2", source: "manual" });
-      const b1 = await repository.appendVersion({ projectId: b.id, content: "b1", source: "manual" });
-
-      expect(b1.number).toBe(1);
-      expect(await repository.listVersions(b.id)).toHaveLength(1);
-    });
-
-    it("conserva el contenido exacto (espacios, saltos de línea y Unicode)", async () => {
-      const content = "  Rol: analista 🧭\n\n\tTarea: «revisar» datos  ";
-      const project = await newProject(content);
-      const version = await repository.appendVersion({ projectId: project.id, content, source: "manual" });
-
-      expect((await repository.findProjectById(project.id))?.baseText).toBe(content);
-      expect((await repository.findVersion(project.id, version.number))?.content).toBe(content);
-    });
-
-    it("rechaza versiones para un proyecto inexistente", async () => {
-      await expect(
-        repository.appendVersion({ projectId: randomUUID(), content: "x", source: "manual" }),
-      ).rejects.toBeInstanceOf(PromptProjectNotFoundError);
-    });
-
-    it("NEXO-PROMPT-315: concurrent expected-version writes create one guided version", async () => {
-      const { project } = await repository.createProjectWithInitialVersion({ ownerId, name: "P", baseText: "Base" });
-      const input = { projectId: project.id, content: "Draft", source: "guided" as const };
-      const results = await Promise.allSettled([repository.appendVersionAfter(input, 1), repository.appendVersionAfter(input, 1)]);
-      expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
-      expect(results.filter((result) => result.status === "rejected")).toHaveLength(1);
-      expect(await repository.listVersions(project.id)).toHaveLength(2);
-    });
-
-    it("devuelve null o lista vacía para versiones inexistentes", async () => {
-      const project = await newProject();
-      expect(await repository.findVersion(project.id, 1)).toBeNull();
-      expect(await repository.listVersions(project.id)).toEqual([]);
-      expect(await repository.listVersions(randomUUID())).toEqual([]);
-    });
-
-    it("NEXO-UI-003: lista los proyectos recientes del propietario por última actividad", async () => {
-      const pause = () => new Promise((resolve) => setTimeout(resolve, 5));
-      const first = await repository.createProjectWithInitialVersion({ ownerId, name: "Primero", baseText: "Uno" });
+    it("NEXO-PROMPT-614: conserva los 10 con actividad más reciente", async () => {
+      const ids = await createMany(MAX_SAVED_PROMPTS);
+      // El primero creado vuelve a usarse: el más antiguo sin uso pasa a ser el segundo.
+      await repository.saveCurrentText({ projectId: ids[0]!, content: "Editado", source: "manual" }, 1);
       await pause();
-      const second = await repository.createProjectWithInitialVersion({ ownerId, name: "Segundo", baseText: "Dos" });
+      const { project } = await create("Uno más");
+
+      expect(await recentIds()).toEqual([project.id, ids[0], ...ids.slice(2).reverse()]);
+      expect(await repository.findProjectById(ids[1]!)).toBeNull();
+      expect(await repository.findCurrentText(ids[1]!)).toBeNull();
+    });
+
+    it("NEXO-PROMPT-614: los prompts de otra persona no cuentan ni se borran", async () => {
+      const others = await createMany(2, otherOwnerId);
+      await createMany(MAX_SAVED_PROMPTS + 1);
+
+      expect(await recentIds()).toHaveLength(MAX_SAVED_PROMPTS);
+      expect(await recentIds(otherOwnerId)).toEqual(others.reverse());
+    });
+
+    it("NEXO-UI-017: ordena por última actividad; leer o poner título no la cambia", async () => {
+      const [first, second, third] = await createMany(3);
+      await repository.recordActivity(first!);
       await pause();
-      await repository.appendVersion({ projectId: first.project.id, content: "Uno v2", source: "manual" });
+      await repository.renameProject(second!, "Título nuevo");
+      await repository.findCurrentText(third!);
 
       const recent = await repository.listRecentProjects(ownerId, 5);
-      const ids = recent.map((item) => item.project.id);
-      expect(ids.indexOf(first.project.id)).toBeLessThan(ids.indexOf(second.project.id));
-      expect(recent.find((item) => item.project.id === first.project.id)?.versionCount).toBe(2);
-      expect(recent.find((item) => item.project.id === second.project.id)?.versionCount).toBe(1);
+      expect(recent.map((project) => project.id)).toEqual([first, third, second]);
+      expect(recent[2]!.name).toBe("Título nuevo");
       expect(await repository.listRecentProjects(ownerId, 1)).toHaveLength(1);
       expect(await repository.listRecentProjects(ownerId, 0)).toEqual([]);
       expect(await repository.listRecentProjects(randomUUID(), 5)).toEqual([]);
+    });
+
+    it("un prompt inexistente no se encuentra ni se puede cambiar", async () => {
+      for (const id of [randomUUID(), "no-es-uuid"]) {
+        expect(await repository.findProjectById(id)).toBeNull();
+        expect(await repository.findCurrentText(id)).toBeNull();
+        await expect(repository.saveCurrentText({ projectId: id, content: "x", source: "manual" }, 1)).rejects.toBeInstanceOf(PromptProjectNotFoundError);
+        await expect(repository.renameProject(id, "x")).rejects.toBeInstanceOf(PromptProjectNotFoundError);
+        await expect(repository.recordActivity(id)).rejects.toBeInstanceOf(PromptProjectNotFoundError);
+      }
     });
   });
 }

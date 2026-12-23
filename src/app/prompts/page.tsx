@@ -2,33 +2,26 @@ import type { Metadata } from "next";
 
 import { getCurrentOwnerProvider, getPromptProjectService } from "@/infrastructure/composition";
 
-import { PromptStart, type RecentProjectView } from "./prompt-start";
+import { groupByDay, type HistoryGroup } from "./history-groups";
+import { PromptStart } from "./prompt-start";
 
 export const metadata: Metadata = { title: "Creador de prompts · Nexo" };
 
-// La lista de recientes se lee de la base en cada visita.
+// El historial se lee de la base en cada visita.
 export const dynamic = "force-dynamic";
 
-const dateFormat = new Intl.DateTimeFormat("es", { dateStyle: "medium", timeStyle: "short" });
-
-async function loadRecent(): Promise<RecentProjectView[]> {
+async function loadHistory(): Promise<HistoryGroup[]> {
   try {
     const ownerId = await getCurrentOwnerProvider().getCurrentOwnerId();
-    const recent = await getPromptProjectService().listRecentProjects(ownerId, 5);
-    return recent.map((item) => ({
-      id: item.project.id,
-      name: item.project.name,
-      versionCount: item.versionCount,
-      lastActivityIso: item.lastActivityAt.toISOString(),
-      lastActivityLabel: dateFormat.format(item.lastActivityAt),
-    }));
+    // La fecha se calcula en el servidor para que servidor y navegador muestren lo mismo.
+    return groupByDay(await getPromptProjectService().listRecentProjects(ownerId), new Date());
   } catch {
     // Sin base de datos la entrada sigue funcionando; crear mostrará el error.
     return [];
   }
 }
 
-/** Entrada de Prompts (NEXO-UI-002 y 003). */
+/** Entrada de Prompts (NEXO-UI-002 y 017). */
 export default async function PromptsPage() {
-  return <PromptStart recent={await loadRecent()} />;
+  return <PromptStart history={await loadHistory()} />;
 }

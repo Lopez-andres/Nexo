@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { AnthropicPromptAnalyzer } from "@/infrastructure/ai/anthropic-prompt-analyzer";
-import { parsePromptAnalysisResult } from "@/domain/prompt-analysis";
+import { parseAnalyzerOutput } from "@/domain/prompt-analysis";
 import { startFakeAnthropicServer, type FakeScenario } from "../support/fake-anthropic-server";
 import { PromptAnalysisService } from "@/application/prompt-analysis-service";
 import { InMemoryPromptProjectRepository } from "@/infrastructure/persistence/in-memory-prompt-project-repository";
@@ -23,7 +23,7 @@ describe("Anthropic Messages HTTP simulado", () => {
   const analyzer = () => new AnthropicPromptAnalyzer(new Anthropic({ apiKey: "test-only-fake-key", baseURL: server.baseURL, timeout: 150, maxRetries: 0, logLevel: "off" }), "test-model");
   it("NEXO-AI-002 y T5: SDK realiza petición con credencial configurada y respuesta válida", async () => {
     const output = await analyzer().analyze({ promptText: "ejemplo no sensible" });
-    expect(parsePromptAnalysisResult(output.payload).sections).toHaveLength(7);
+    expect(parseAnalyzerOutput(output.payload).result.sections).toHaveLength(7);
     expect(server.getMetadata().authorizationMatches).toBe(true);
   });
   it("NEXO-AI-002 y 009: persiste la respuesta HTTP y la recupera desde otra conexión", async () => {
@@ -33,16 +33,17 @@ describe("Anthropic Messages HTTP simulado", () => {
       const user = await prisma.user.create({ data: { email: `${randomUUID()}@example.com` } });
       const projects = new PrismaPromptProjectRepository(prisma);
       const analyses = new PrismaPromptAnalysisRepository(prisma);
-      const { project, initialVersion } = await projects.createProjectWithInitialVersion({ ownerId: user.id, name: "prueba", baseText: "ejemplo no sensible" });
+      const { project, text } = await projects.createProject({ ownerId: user.id, name: "prueba", baseText: "ejemplo no sensible" });
       const service = new PromptAnalysisService(projects, analyses, analyzer);
-      const result = await service.analyzeActiveVersion(project.id);
-      expect(result.sourceVersionId).toBe(initialVersion.id);
+      const { analysis: result, title } = await service.analyze(project.id);
+      expect(result.sourceTextId).toBe(text.id);
+      expect(title).toBe("Resumen de un artículo");
       expect(result.sections.map((s) => s.key)).toEqual(["role", "task", "audience", "context", "tone", "format", "examples"]);
       const reloaded = createPrismaClient(requireTestDatabaseUrl());
       try {
         const recovered = await new PrismaPromptAnalysisRepository(reloaded).findLatestByProject(project.id);
         expect(recovered).toEqual(result);
-        expect(recovered?.sourceVersionId).toBe(initialVersion.id);
+        expect(recovered?.sourceRevision).toBe(1);
       } finally { await reloaded.$disconnect(); }
     } finally { await prisma.$disconnect(); }
   });
@@ -55,26 +56,26 @@ describe("Anthropic Messages HTTP simulado", () => {
   it("NEXO-AI-006: un esquema incorrecto no supera el validador", async () => {
     server.setScenario("invalid-schema");
     const output = await analyzer().analyze({ promptText: "ejemplo no sensible" });
-    expect(() => parsePromptAnalysisResult(output.payload)).toThrow();
+    expect(() => parseAnalyzerOutput(output.payload)).toThrow();
   });
-  it.each(["invalid-json", "invalid-schema", "401", "429", "500", "timeout"] as const)("NEXO-AI-006 y 007: %s no persiste análisis y conserva la versión", async (scenario) => {
+  it.each(["invalid-json", "invalid-schema", "401", "429", "500", "timeout"] as const)("NEXO-AI-006 y 007: %s no persiste análisis y conserva el texto", async (scenario) => {
     server.setScenario(scenario);
     const projects = new InMemoryPromptProjectRepository();
     const analyses = new InMemoryPromptAnalysisRepository();
-    const { project, initialVersion } = await projects.createProjectWithInitialVersion({ ownerId: "owner", name: "prueba", baseText: "ejemplo no sensible" });
+    const { project, text } = await projects.createProject({ ownerId: "owner", name: "prueba", baseText: "ejemplo no sensible" });
     const service = new PromptAnalysisService(projects, analyses, analyzer);
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
-      await expect(service.analyzeActiveVersion(project.id)).rejects.toThrow();
+      await expect(service.analyze(project.id)).rejects.toThrow();
       expect(await analyses.findLatestByProject(project.id)).toBeNull();
-      expect(await projects.listVersions(project.id)).toEqual([initialVersion]);
+      expect(await projects.findCurrentText(project.id)).toEqual(text);
       expect(JSON.stringify(log.mock.calls)).not.toContain("ejemplo no sensible");
     } finally { log.mockRestore(); }
   });
 
   it("NEXO-PROMPT-501–506 y 511: el adaptador HTTP falso valida las cuatro operaciones sin persistir resultados", async () => {
     const projects = new InMemoryPromptProjectRepository();
-    const { project, initialVersion } = await projects.createProjectWithInitialVersion({ ownerId: "owner", name: "prueba", baseText: "Redacta una guía para principiantes." });
+    const { project, text } = await projects.createProject({ ownerId: "owner", name: "prueba", baseText: "Redacta una guía para principiantes." });
     const provider = () => new AnthropicAiProvider(new Anthropic({ apiKey: "test-only-fake-key", baseURL: server.baseURL, timeout: 150, maxRetries: 0, logLevel: "off" }), "test-model");
     const service = new PromptImprovementService(projects, provider);
     server.setResponsePayload({ findings: [{ severity: "medium", evidence: "principiantes", issue: "No define conocimientos previos", suggestion: "Explicita los conocimientos." }] });
@@ -87,21 +88,21 @@ describe("Anthropic Messages HTTP simulado", () => {
     expect((await service.generateVariants(project.id, 2)).data).toHaveLength(2);
     server.setResponsePayload({ content: "Guía para principiantes con ejemplos.", changeSummary: "Añade ejemplos." });
     expect((await service.adjust(project.id, "Añade ejemplos")).data).toMatchObject({ content: expect.stringContaining("ejemplos") });
-    expect(await projects.listVersions(project.id)).toEqual([initialVersion]);
+    expect(await projects.findCurrentText(project.id)).toEqual(text);
     expect(server.getMetadata()).toMatchObject({ authorizationMatches: true });
   });
 
-  it.each([["invalid-json", null], ["429", "unavailable"]] as const)("NEXO-PROMPT-509: respuesta %s no agrega versiones ni registra el prompt", async (scenario, expectedKind) => {
+  it.each([["invalid-json", null], ["429", "unavailable"]] as const)("NEXO-PROMPT-509: respuesta %s no cambia el texto ni registra el prompt", async (scenario, expectedKind) => {
     const projects = new InMemoryPromptProjectRepository();
     const source = "dato de prueba no sensible";
-    const { project, initialVersion } = await projects.createProjectWithInitialVersion({ ownerId: "owner", name: "prueba", baseText: source });
+    const { project, text } = await projects.createProject({ ownerId: "owner", name: "prueba", baseText: source });
     const service = new PromptImprovementService(projects, () => new AnthropicAiProvider(new Anthropic({ apiKey: "test-only-fake-key", baseURL: server.baseURL, timeout: 150, maxRetries: 0, logLevel: "off" }), "test-model"));
     server.setScenario(scenario);
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
       if (expectedKind === "unavailable") await expect(service.diagnose(project.id)).rejects.toMatchObject({ retryable: true });
       else await expect(service.diagnose(project.id)).rejects.toThrow();
-      expect(await projects.listVersions(project.id)).toEqual([initialVersion]);
+      expect(await projects.findCurrentText(project.id)).toEqual(text);
       expect(JSON.stringify(log.mock.calls)).not.toContain(source);
       expect(JSON.stringify(log.mock.calls)).not.toContain("test-only-fake-key");
     } finally { log.mockRestore(); }
@@ -110,9 +111,9 @@ describe("Anthropic Messages HTTP simulado", () => {
   describe("respuestas reales del proveedor (revisión de NEXT-002)", () => {
     const improvement = async (baseText: string) => {
       const projects = new InMemoryPromptProjectRepository();
-      const { project, initialVersion } = await projects.createProjectWithInitialVersion({ ownerId: "owner", name: "prueba", baseText });
+      const { project, text } = await projects.createProject({ ownerId: "owner", name: "prueba", baseText });
       const service = new PromptImprovementService(projects, () => new AnthropicAiProvider(new Anthropic({ apiKey: "test-only-fake-key", baseURL: server.baseURL, timeout: 500, maxRetries: 0, logLevel: "off" }), "test-model"));
-      return { projects, project, initialVersion, service };
+      return { projects, project, text, service };
     };
 
     it("NEXO-PROMPT-501: pide salida estructurada y acepta JSON envuelto en un bloque de código", async () => {
@@ -132,12 +133,12 @@ describe("Anthropic Messages HTTP simulado", () => {
     });
 
     it("NEXO-PROMPT-509: una respuesta truncada por max_tokens se informa como límite de salida", async () => {
-      const { projects, project, initialVersion, service } = await improvement("Redacta una guía.");
+      const { projects, project, text, service } = await improvement("Redacta una guía.");
       server.setStopReason("max_tokens");
       const log = vi.spyOn(console, "error").mockImplementation(() => {});
       try {
         await expect(service.adjust(project.id, "Hazla más larga")).rejects.toBeInstanceOf(AiOutputLimitError);
-        expect(await projects.listVersions(project.id)).toEqual([initialVersion]);
+        expect(await projects.findCurrentText(project.id)).toEqual(text);
       } finally { log.mockRestore(); }
     });
 

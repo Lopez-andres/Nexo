@@ -1,5 +1,7 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { PromptDraftService } from "@/application/prompt-draft-service";
+import { PromptProjectNotFoundError } from "@/domain/errors";
+import type { SectionDecision } from "@/domain/prompt-draft";
 import { InMemoryPromptProjectRepository } from "@/infrastructure/persistence/in-memory-prompt-project-repository";
 import { InMemoryPromptAnalysisRepository } from "@/infrastructure/persistence/in-memory-prompt-analysis-repository";
 import { InMemoryPromptDraftRepository } from "@/infrastructure/persistence/in-memory-prompt-draft-repository";
@@ -10,59 +12,48 @@ async function setup() {
   const projects = new InMemoryPromptProjectRepository();
   const analyses = new InMemoryPromptAnalysisRepository();
   const drafts = new InMemoryPromptDraftRepository();
-  const { project, initialVersion } = await projects.createProjectWithInitialVersion({ ownerId: "owner", name: "P", baseText: "base" });
-  const analysis = await analyses.save({ projectId: project.id, sourceVersionId: initialVersion.id, providerType: "anthropic", model: "fixture", ...parsePromptAnalysisResult(validAnalysisPayload()) });
-  return { projects, drafts, analysis, project, service: new PromptDraftService(projects, analyses, drafts) };
+  const { project, text } = await projects.createProject({ ownerId: "owner", name: "P", baseText: "base" });
+  const analyze = () => analyses.save({ projectId: project.id, sourceTextId: text.id, sourceRevision: 1, providerType: "anthropic", model: "fixture", ...parsePromptAnalysisResult(validAnalysisPayload()) });
+  const analysis = await analyze();
+  const service = new PromptDraftService(projects, analyses, drafts);
+  const decide = async (state: (key: string) => SectionDecision["state"]) => {
+    for (const { key } of analysis.sections) await service.saveDecision(project.id, analysis.id, { sectionKey: key, state: state(key), selectedOptions: [], customText: null, editedText: null });
+  };
+  return { projects, analysis, project, service, analyze, decide };
 }
 
 describe("draft service", () => {
-  it("NEXO-PROMPT-301, 305, 308, 315: saves, previews and creates one version", async () => {
-    const { service, project, analysis, projects } = await setup();
-    for (const section of analysis.sections) await service.saveDecision(project.id, analysis.id, { sectionKey: section.key, state: section.key === "task" ? "confirmed" : "omitted", selectedOptions: [], customText: null, editedText: null });
-    const preview = await service.preview(project.id, analysis.id);
-    const results = await Promise.allSettled([service.generateDraft(project.id, 1), service.generateDraft(project.id, 1)]);
-    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
-    expect((await projects.listVersions(project.id))[1]).toMatchObject({ content: preview.markdown, source: "guided" });
-    expect((await projects.listVersions(project.id))[0]?.content).toBe("base");
+  it("NEXO-PROMPT-301, 305 y 309: arma el borrador con las decisiones y no toca el texto", async () => {
+    const { service, project, analysis, projects, decide } = await setup();
+    await decide((key) => key === "task" ? "confirmed" : "omitted");
+    expect(await service.preview(project.id, analysis.id)).toEqual({ markdown: "## Tarea\n\nResumir el artículo en tres viñetas.\n", warning: false });
+    expect(await projects.findCurrentText(project.id)).toMatchObject({ content: "base", revision: 1 });
   });
-  it("NEXO-PROMPT-313: rejects stale analysis", async () => {
-    const { service, project, projects } = await setup();
-    await projects.appendVersion({ projectId: project.id, content: "new", source: "manual" });
-    expect((await service.getWorkspace(project.id))?.stale).toBe(true);
-    await expect(service.generateDraft(project.id, 2)).rejects.toThrow();
+  it("sin análisis no hay secciones y un prompt inexistente se informa", async () => {
+    const { service, projects } = await setup();
+    const { project } = await projects.createProject({ ownerId: "owner", name: "Q", baseText: "otro" });
+    expect(await service.getWorkspace(project.id)).toBeNull();
+    await expect(service.getWorkspace("nada")).rejects.toBeInstanceOf(PromptProjectNotFoundError);
   });
-  it("NEXO-PROMPT-312: rejects generation when every section is omitted", async () => {
-    const { service, project, analysis, projects } = await setup();
-    for (const section of analysis.sections) await service.saveDecision(project.id, analysis.id, { sectionKey: section.key, state: "omitted", selectedOptions: [], customText: null, editedText: null });
-    await expect(service.generateDraft(project.id, 1)).rejects.toThrow(/Incluya al menos una sección/);
-    expect(await projects.listVersions(project.id)).toHaveLength(1);
+  it("rechaza decisiones sobre un análisis que otra pestaña reemplazó", async () => {
+    const { service, project, analysis, analyze, decide } = await setup();
+    await analyze();
+    await expect(decide(() => "omitted")).rejects.toThrow(/otra pestaña/);
+    await expect(service.preview(project.id, analysis.id)).rejects.toThrow(/otra pestaña/);
   });
-  it("NEXO-PROMPT-321: rejects invalid settings through the service and preserves decisions", async () => {
-    const { service, project, analysis } = await setup();
-    await service.saveDecision(project.id, analysis.id, { sectionKey: "task", state: "confirmed", selectedOptions: [], customText: null, editedText: null });
+  it("NEXO-PROMPT-312: no arma un borrador con todas las secciones omitidas o sin decidir", async () => {
+    const { service, project, analysis, decide } = await setup();
+    await expect(service.preview(project.id, analysis.id)).rejects.toThrow(/Decida todas/);
+    await decide(() => "omitted");
+    await expect(service.preview(project.id, analysis.id)).rejects.toThrow(/Incluya al menos una sección/);
+  });
+  it("NEXO-PROMPT-321: rechaza un límite inválido y conserva las decisiones", async () => {
+    const { service, project, analysis, decide } = await setup();
+    await decide((key) => key === "task" ? "confirmed" : "omitted");
     await expect(service.saveSettings(project.id, analysis.id, { maxWords: 5001, excludeStructured: true })).rejects.toThrow(/entero entre 50 y 5000/);
-    expect((await service.getWorkspace(project.id))?.decisions.find((decision) => decision.sectionKey === "task")?.state).toBe("confirmed");
-  });
-  it("NEXO-PROMPT-316: constructs the service from in-memory ports without environment or analyzer", () => {
-    const projects = new InMemoryPromptProjectRepository();
-    const analyses = new InMemoryPromptAnalysisRepository();
-    const drafts = new InMemoryPromptDraftRepository();
-    expect(() => new PromptDraftService(projects, analyses, drafts)).not.toThrow();
-  });
-  it("NEXO-PROMPT-308: refuses to save if the preview is no longer current", async () => {
-    const { service, project, analysis, projects } = await setup();
-    for (const section of analysis.sections) await service.saveDecision(project.id, analysis.id, { sectionKey: section.key, state: section.key === "task" ? "confirmed" : "omitted", selectedOptions: [], customText: null, editedText: null });
-    const preview = await service.preview(project.id, analysis.id);
-    await service.saveSettings(project.id, analysis.id, { maxWords: 1000, excludeStructured: true });
-    await expect(service.generateDraft(project.id, 1, preview.markdown)).rejects.toThrow(/vista previa/);
-    expect(await projects.listVersions(project.id)).toHaveLength(1);
-  });
-  it("NEXO-PROMPT-314: a failed version write preserves decisions", async () => {
-    const { service, project, analysis, projects } = await setup();
-    for (const section of analysis.sections) await service.saveDecision(project.id, analysis.id, { sectionKey: section.key, state: section.key === "task" ? "confirmed" : "omitted", selectedOptions: [], customText: null, editedText: null });
-    vi.spyOn(projects, "appendVersionAfter").mockRejectedValue(new Error("failure"));
-    await expect(service.generateDraft(project.id, 1)).rejects.toThrow();
-    expect((await service.getWorkspace(project.id))?.decisions.filter((d) => d.state !== "pending")).toHaveLength(7);
-    expect(await projects.listVersions(project.id)).toHaveLength(1);
+    await service.saveSettings(project.id, analysis.id, { maxWords: 200, excludeStructured: true });
+    const workspace = await service.getWorkspace(project.id);
+    expect(workspace?.decisions.find((decision) => decision.sectionKey === "task")?.state).toBe("confirmed");
+    expect(workspace?.settings).toEqual({ maxWords: 200, excludeStructured: true });
   });
 });

@@ -1,15 +1,10 @@
-const DATA_MARKER_PATTERN = /\[DATO:[^\]\r\n]*\]/gi;
-
-export function findDataMarkers(content: string): string[] {
-  return [...content.matchAll(DATA_MARKER_PATTERN)].map(([marker]) => marker);
-}
-
-export function createMarkdownFilename(projectName: string, versionNumber: number): string {
-  const safeName = projectName
+/** Nombre del archivo: el título del prompt, sin caracteres que un sistema rechace. */
+export function createMarkdownFilename(title: string): string {
+  const safeName = title
     .replace(/[<>:"/\\|?*\u0000-\u001f\u007f]/g, "-")
     .replace(/\s+/g, "-")
     .replace(/-+/g, "-");
-  return `${trimDashesAndDots(safeName) || "prompt"}-v${versionNumber}.md`;
+  return `${trimDashesAndDots(safeName) || "prompt"}.md`;
 }
 
 function trimDashesAndDots(value: string): string {
@@ -20,9 +15,9 @@ function trimDashesAndDots(value: string): string {
   return value.slice(start, end);
 }
 
-export function createMarkdownDownload(content: string, projectName: string, versionNumber: number) {
+export function createMarkdownDownload(content: string, title: string) {
   return {
-    filename: createMarkdownFilename(projectName, versionNumber),
+    filename: createMarkdownFilename(title),
     blob: new Blob([content], { type: "text/markdown;charset=utf-8" }),
   };
 }

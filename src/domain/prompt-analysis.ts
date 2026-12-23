@@ -1,7 +1,6 @@
 import { DomainError } from "./errors";
 import type { AiProviderType } from "./ports/ai-provider";
 import type { PromptProjectId } from "./prompt-project";
-import type { PromptVersionId } from "./prompt-version";
 
 /**
  * Análisis estructurado de un prompt (SPEC-AI-001).
@@ -48,7 +47,9 @@ export type PromptAnalysisId = string;
 export interface PromptAnalysis extends PromptAnalysisResult {
   readonly id: PromptAnalysisId;
   readonly projectId: PromptProjectId;
-  readonly sourceVersionId: PromptVersionId;
+  /** Texto analizado y la revisión que tenía entonces (ADR-008). */
+  readonly sourceTextId: string;
+  readonly sourceRevision: number;
   readonly providerType: AiProviderType;
   readonly model: string;
   readonly createdAt: Date;
@@ -56,7 +57,9 @@ export interface PromptAnalysis extends PromptAnalysisResult {
 
 export interface NewPromptAnalysis extends PromptAnalysisResult {
   readonly projectId: PromptProjectId;
-  readonly sourceVersionId: PromptVersionId;
+  /** Texto analizado y la revisión que tenía entonces (ADR-008). */
+  readonly sourceTextId: string;
+  readonly sourceRevision: number;
   readonly providerType: AiProviderType;
   readonly model: string;
 }
@@ -138,6 +141,17 @@ function parseSection(value: unknown, index: number): PromptAnalysisSection {
   }
 
   return { key: expectedKey, status: status as PromptSectionStatus, text, question, options };
+}
+
+/**
+ * Separa el título de la respuesta del analizador y valida el resto. El título
+ * no forma parte del análisis: si falta o no sirve, el análisis sigue siendo
+ * válido (NEXO-PROMPT-609).
+ */
+export function parseAnalyzerOutput(value: unknown): { readonly title: unknown; readonly result: PromptAnalysisResult } {
+  if (!isObject(value)) return { title: null, result: parsePromptAnalysisResult(value) };
+  const { title, ...rest } = value;
+  return { title, result: parsePromptAnalysisResult(rest) };
 }
 
 /**

@@ -23,6 +23,8 @@
   --display: var(--font-display), "Quicksand", system-ui, -apple-system, "Segoe UI", sans-serif;
   --sans: var(--font-body), "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: var(--font-code), "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --d-long: 400ms;
+  --e-std: cubic-bezier(0.2, 0, 0, 1);
   --topbar-h: 58px;
   --radius: 16px;
 
@@ -155,6 +157,8 @@ h3 {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    /* Sin esto, los giros infinitos parpadearían en vez de detenerse. */
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
 }

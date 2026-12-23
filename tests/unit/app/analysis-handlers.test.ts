@@ -3,22 +3,28 @@ import { randomUUID } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ANALYSIS_MESSAGES, handleAnalyzePrompt } from "@/app/prompts/analysis-handlers";
-import { NoActiveVersionError, type PromptAnalysisService } from "@/application/prompt-analysis-service";
+import type { PromptAnalysisService } from "@/application/prompt-analysis-service";
 import { PromptProjectNotFoundError } from "@/domain/errors";
 import { PromptAnalyzerError } from "@/domain/ports/prompt-analyzer";
-import { InvalidPromptAnalysisError } from "@/domain/prompt-analysis";
+import { InvalidPromptAnalysisError, parsePromptAnalysisResult, type PromptAnalysis } from "@/domain/prompt-analysis";
+
+import { validAnalysisPayload } from "../../support/analysis-fixtures";
 
 const SECRET = "clave-o-prompt-NoDebeAparecer";
 
 const serviceThat = (behaviour: () => Promise<unknown>) => () =>
-  ({ analyzeActiveVersion: vi.fn(behaviour) }) as unknown as PromptAnalysisService;
+  ({ analyze: vi.fn(behaviour) }) as unknown as PromptAnalysisService;
 
 describe("Acción «Analizar prompt» (SPEC-AI-001)", () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it("devuelve éxito cuando el análisis se guarda", async () => {
-    const result = await handleAnalyzePrompt(serviceThat(async () => ({ id: "a1" })), { projectId: randomUUID() });
-    expect(result).toEqual({ ok: true });
+  it("devuelve el título y lo que la pantalla necesita del análisis guardado", async () => {
+    const analysis: PromptAnalysis = {
+      id: "a1", projectId: "p", sourceTextId: "t", sourceRevision: 4, providerType: "anthropic", model: "modelo",
+      createdAt: new Date(1000), ...parsePromptAnalysisResult(validAnalysisPayload()),
+    };
+    const result = await handleAnalyzePrompt(serviceThat(async () => ({ analysis, title: "Resumen breve" })), { projectId: randomUUID() });
+    expect(result).toEqual({ ok: true, data: { title: "Resumen breve", analysis: { id: "a1", sourceRevision: 4, createdAt: 1000, sections: analysis.sections } } });
   });
 
   const failures: [string, unknown, string][] = [
@@ -27,7 +33,6 @@ describe("Acción «Analizar prompt» (SPEC-AI-001)", () => {
     ["respuesta que no es JSON", new PromptAnalyzerError("invalid_response", `no JSON ${SECRET}`), "invalid_response"],
     ["esquema incorrecto", new InvalidPromptAnalysisError("sections[0].status"), "invalid_response"],
     ["proyecto inexistente", new PromptProjectNotFoundError("x"), "not_found"],
-    ["proyecto sin versión", new NoActiveVersionError("x"), "no_version"],
     ["fallo de persistencia", new Error(`connect postgresql://u:${SECRET}@db/nexo`), "failure"],
   ];
 

@@ -1,65 +1,45 @@
 import type { PromptProjectService } from "@/application/prompt-project-service";
-import {
-  PromptProjectNotFoundError,
-  PromptVersionConflictError,
-  PromptVersionNotFoundError,
-  ValidationError,
-} from "@/domain/errors";
+import { PromptProjectNotFoundError, PromptTextConflictError, ValidationError } from "@/domain/errors";
 import type { CurrentOwnerProvider } from "@/domain/ports/current-owner";
+import { MAX_PROMPT_TEXT_LENGTH, type PromptTextSource } from "@/domain/prompt-text";
 
 /**
  * Lógica de las acciones del creador de prompts, independiente de Next.js
  * para poder probarla con un repositorio en memoria. Traduce errores de
- * dominio a resultados que la interfaz puede mostrar sin perder el texto del
- * usuario (NEXO-PROMPT-202 y 207).
+ * dominio a resultados que la interfaz puede mostrar sin perder el texto de la
+ * persona (NEXO-PROMPT-202, 604 y 605).
  */
 
-export type FieldName = "name" | "baseText" | "content";
-export type FieldErrors = Partial<Record<FieldName, string>>;
+/** Texto guardado con su revisión: lo que la hoja necesita para seguir editando. */
+export interface SavedText {
+  readonly content: string;
+  readonly revision: number;
+  readonly source: PromptTextSource;
+}
 
-export type ActionResult<T> =
-  | { readonly ok: true; readonly data: T }
-  | { readonly ok: false; readonly kind: "validation"; readonly fieldErrors: FieldErrors }
-  | { readonly ok: false; readonly kind: "not_found" | "failure"; readonly message: string };
+export type ActionFailure = { readonly ok: false; readonly kind: "validation" | "not_found" | "failure"; readonly message: string };
+export type CreateResult = { readonly ok: true; readonly data: { readonly projectId: string; readonly title: string } } | ActionFailure;
+export type SaveResult =
+  | { readonly ok: true; readonly data: { readonly revision: number } }
+  | { readonly ok: false; readonly kind: "conflict"; readonly current: SavedText }
+  | ActionFailure;
 
-export const FIELD_MESSAGES: Record<FieldName, string> = {
-  name: "Escribe un nombre para el proyecto.",
-  baseText: "Escribe o pega el prompt base. No puede estar vacío.",
-  content: "El contenido de la versión no puede estar vacío.",
-};
+const limit = MAX_PROMPT_TEXT_LENGTH.toLocaleString("es");
 
+export const EMPTY_PROMPT_MESSAGE = "Escribe o pega tu prompt. No puede estar vacío.";
+export const EMPTY_TEXT_MESSAGE = "Un prompt vacío no se guarda. Se conserva el último texto guardado.";
+export const TOO_LONG_MESSAGE = `El prompt supera los ${limit} caracteres. Acórtalo para poder guardarlo.`;
 export const SAVE_FAILURE_MESSAGE =
   "No se pudo guardar. Tu texto sigue en esta pantalla: revisa la conexión e inténtalo de nuevo.";
 export const NOT_FOUND_MESSAGE =
-  "El proyecto o la versión ya no existe. Copia tu texto antes de salir de esta pantalla.";
-export const VERSION_CONFLICT_MESSAGE =
-  "La versión activa cambió desde que abriste este proyecto. Copia el texto de tu editor antes de recargar la página para no perderlo. Después revisa la versión actual y vuelve a aplicar tus cambios.";
+  "Este prompt ya no existe. Copia tu texto antes de salir de esta pantalla.";
 
-const isBlank = (value: unknown) => typeof value !== "string" || value.trim().length === 0;
-
-/** Validación de campos compartida por el formulario (cliente) y el servidor. */
-export function validateProjectFields(input: { name: unknown; baseText: unknown }): FieldErrors {
-  const errors: FieldErrors = {};
-  if (isBlank(input.name)) errors.name = FIELD_MESSAGES.name;
-  if (isBlank(input.baseText)) errors.baseText = FIELD_MESSAGES.baseText;
-  return errors;
-}
-
-export function validateVersionContent(content: unknown): FieldErrors {
-  return isBlank(content) ? { content: FIELD_MESSAGES.content } : {};
-}
-
-function toFailure(error: unknown, operation: string): ActionResult<never> {
-  if (error instanceof ValidationError && error.field in FIELD_MESSAGES) {
-    const field = error.field as FieldName;
-    return { ok: false, kind: "validation", fieldErrors: { [field]: FIELD_MESSAGES[field] } };
+function toFailure(error: unknown, operation: string, emptyMessage: string): ActionFailure {
+  if (error instanceof ValidationError) {
+    // Solo hay dos motivos: está vacío o es demasiado largo.
+    return { ok: false, kind: "validation", message: error.message.includes("máximo") ? TOO_LONG_MESSAGE : emptyMessage };
   }
-  if (error instanceof PromptProjectNotFoundError || error instanceof PromptVersionNotFoundError) {
-    return { ok: false, kind: "not_found", message: NOT_FOUND_MESSAGE };
-  }
-  if (error instanceof PromptVersionConflictError) {
-    return { ok: false, kind: "failure", message: VERSION_CONFLICT_MESSAGE };
-  }
+  if (error instanceof PromptProjectNotFoundError) return { ok: false, kind: "not_found", message: NOT_FOUND_MESSAGE };
   // Solo el tipo de error: los mensajes de los drivers pueden contener datos de conexión.
   const kind = error instanceof Error ? error.name : "unknown";
   console.error(`[prompts] ${operation} falló (${kind}).`);
@@ -73,42 +53,42 @@ export interface PromptActionDependencies {
 
 export async function handleCreateProject(
   deps: PromptActionDependencies,
-  input: { name: unknown; baseText: unknown },
-): Promise<ActionResult<{ projectId: string }>> {
-  const fieldErrors = validateProjectFields(input);
-  if (Object.keys(fieldErrors).length > 0) return { ok: false, kind: "validation", fieldErrors };
-
+  input: { baseText: unknown },
+): Promise<CreateResult> {
+  if (typeof input.baseText !== "string" || !input.baseText.trim()) {
+    return { ok: false, kind: "validation", message: EMPTY_PROMPT_MESSAGE };
+  }
   try {
     const ownerId = await deps.owner().getCurrentOwnerId();
-    const { project } = await deps.service().createProjectWithInitialVersion({
-      ownerId,
-      name: input.name as string,
-      baseText: input.baseText as string,
-    });
-    return { ok: true, data: { projectId: project.id } };
+    const { project } = await deps.service().createProject({ ownerId, baseText: input.baseText });
+    return { ok: true, data: { projectId: project.id, title: project.name } };
   } catch (error) {
-    return toFailure(error, "crear proyecto");
+    return toFailure(error, "crear prompt", EMPTY_PROMPT_MESSAGE);
   }
 }
 
-export async function handleSaveVersion(
-  deps: PromptActionDependencies,
-  input: { projectId: unknown; fromVersionNumber: unknown; content: unknown },
-): Promise<ActionResult<{ versionNumber: number }>> {
-  const fieldErrors = validateVersionContent(input.content);
-  if (Object.keys(fieldErrors).length > 0) return { ok: false, kind: "validation", fieldErrors };
-
-  const from = input.fromVersionNumber;
-  if (typeof input.projectId !== "string" || !(from === null || Number.isInteger(from))) {
+export async function handleSaveText(
+  deps: Pick<PromptActionDependencies, "service">,
+  input: { projectId: unknown; content: unknown; source: unknown; expectedRevision: unknown },
+): Promise<SaveResult> {
+  const { projectId, content, expectedRevision } = input;
+  if (typeof projectId !== "string" || !Number.isInteger(expectedRevision)) {
     return { ok: false, kind: "not_found", message: NOT_FOUND_MESSAGE };
   }
+  if (typeof content !== "string") return { ok: false, kind: "validation", message: EMPTY_TEXT_MESSAGE };
+  const source: PromptTextSource = input.source === "guided" ? "guided" : "manual";
 
   try {
-    const version = await deps
-      .service()
-      .saveNewVersion(input.projectId, from as number | null, input.content as string);
-    return { ok: true, data: { versionNumber: version.number } };
+    const service = deps.service();
+    try {
+      const saved = await service.saveText({ projectId, content, source }, expectedRevision as number);
+      return { ok: true, data: { revision: saved.revision } };
+    } catch (error) {
+      if (!(error instanceof PromptTextConflictError)) throw error;
+      const { text } = await service.getProject(projectId);
+      return { ok: false, kind: "conflict", current: { content: text.content, revision: text.revision, source: text.source } };
+    }
   } catch (error) {
-    return toFailure(error, "guardar versión");
+    return toFailure(error, "guardar prompt", EMPTY_TEXT_MESSAGE);
   }
 }

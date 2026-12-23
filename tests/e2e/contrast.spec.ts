@@ -25,8 +25,10 @@ async function lowContrast(page: Page): Promise<string[]> {
       const box = element.getBoundingClientRect();
       if (box.width <= 1 || box.height <= 1 || !element.checkVisibility()) continue;
       const style = getComputedStyle(element);
-      const chain: Element[] = [];
-      for (let node: Element | null = element; node; node = node.parentElement) chain.unshift(node);
+      // Lo que se pinta detrás: también un hermano, como el indicador del módulo activo.
+      const painted = document.elementsFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+      const chain: Element[] = painted.includes(element) ? painted.slice(painted.indexOf(element)).reverse() : [];
+      if (!chain.length) for (let node: Element | null = element; node; node = node.parentElement) chain.unshift(node);
       paint("#fff");
       for (const node of chain) paint(getComputedStyle(node).backgroundColor);
       const background = pixel();
@@ -61,15 +63,15 @@ for (const theme of ["light", "dark"] as const) {
     expect(focused, "foco visible").toMatch(/solid|auto|rgb/);
 
     await page.getByRole("button", { name: "Analizar prompt" }).click();
-    await expect(page.getByText("Sección 1 de 4")).toBeVisible();
+    await expect(page.getByText("faltan 4 por definir")).toBeVisible();
     await check("estudio de prompts");
     await page.getByRole("button", { name: "Siguiente" }).click();
     await page.getByRole("button", { name: "Siguiente" }).click();
     await page.getByRole("button", { name: "Omitir", exact: true }).click();
-    await expect(page.getByText("Sección 4 de 4")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Ejemplos", exact: true })).toBeVisible();
     await request.post(`${FAKE_ANTHROPIC_URL}/__control`, { data: { payload: { content: "## Tarea\n\nResume [DATO: artículo].", changeSummary: "Aclaré la tarea." } } });
     await page.getByRole("button", { name: "Terminar" }).click();
-    await expect(page.getByLabel("Contenido de v2")).toBeVisible();
+    await expect(page.getByRole("region", { name: "Resumen del paso" }).getByText("Aclaré la tarea.")).toBeVisible();
     await check("hoja con el prompt guardado");
 
     await page.goto("/skills");

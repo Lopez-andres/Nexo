@@ -10,7 +10,7 @@ import {
 import type { SkillAnalysis } from "@/domain/skill-analysis";
 import { SKILL_TARGETS, skillInstallPaths, skillTargetLabel, type SkillTarget } from "@/domain/skill-targets";
 
-import { useAppStatus } from "../_components/app-shell";
+import { startActivity, type Outcome } from "../_components/activity";
 import styles from "../_components/studio.module.css";
 import { analyzeSkillAction, describeSkillAction } from "./actions";
 import { createSkillDownload } from "./export";
@@ -71,6 +71,7 @@ interface SkillMemory {
   variantCount: number; exportedSnapshot: string;
 }
 let skillMemory: SkillMemory | null = null;
+let finishActivity: ((outcome: Outcome) => void) | null = null;
 
 function Banner({ message }: { readonly message: Msg | null }) {
   if (!message) return null;
@@ -82,7 +83,10 @@ function Banner({ message }: { readonly message: Msg | null }) {
 }
 
 export function SkillWorkspace() {
-  const setStatus = useAppStatus();
+  const setStatus = (status: { kind: "busy" | "idle" | "error"; text?: string }) => {
+    if (status.kind === "busy") finishActivity = startActivity("skills", status.text ?? "Trabajando…");
+    else finishActivity?.(status.kind === "error" ? "error" : "ok");
+  };
   const [memory] = useState(() => skillMemory);
   const [started, setStarted] = useState(memory?.started ?? false);
   const [idea, setIdea] = useState(memory?.idea ?? "");

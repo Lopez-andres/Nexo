@@ -3,15 +3,12 @@ import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { PromptProjectService } from "@/application/prompt-project-service";
-import {
-  PromptProjectNotFoundError,
-  PromptVersionNotFoundError,
-  PromptVersionConflictError,
-  ValidationError,
-} from "@/domain/errors";
+import { PromptProjectNotFoundError, PromptTextConflictError, ValidationError } from "@/domain/errors";
+import { MAX_SAVED_PROMPTS } from "@/domain/prompt-project";
+import { MAX_PROMPT_TEXT_LENGTH } from "@/domain/prompt-text";
 import { InMemoryPromptProjectRepository } from "@/infrastructure/persistence/in-memory-prompt-project-repository";
 
-describe("PromptProjectService", () => {
+describe("PromptProjectService (SPEC-PROMPT-006)", () => {
   let service: PromptProjectService;
   const ownerId = randomUUID();
 
@@ -19,91 +16,55 @@ describe("PromptProjectService", () => {
     service = new PromptProjectService(new InMemoryPromptProjectRepository());
   });
 
-  it("crea un proyecto recortando el nombre y conservando el texto base exacto", async () => {
-    const project = await service.createProject({
-      ownerId,
-      name: "  Correo comercial  ",
-      baseText: "  Escribe un correo.\n",
-    });
-    expect(project.name).toBe("Correo comercial");
-    expect(project.baseText).toBe("  Escribe un correo.\n");
+  it("NEXO-PROMPT-609: crea el prompt con su texto exacto y un título tomado del comienzo limpio", async () => {
+    const baseText = "  ## Tarea\n\nNecesito que escribas un correo.\n";
+    const { project, text } = await service.createProject({ ownerId, baseText });
+    expect(project).toMatchObject({ name: "Escribas un correo.", baseText });
+    expect(text).toMatchObject({ content: baseText, revision: 1, source: "manual" });
   });
 
   it.each([
-    ["name", { ownerId, name: "   ", baseText: "texto" }],
-    ["baseText", { ownerId, name: "Proyecto", baseText: "\n\t " }],
-    ["ownerId", { ownerId: "", name: "Proyecto", baseText: "texto" }],
-  ])("rechaza un proyecto con %s vacío", async (field, input) => {
-    await expect(service.createProject(input)).rejects.toMatchObject({
-      name: "ValidationError",
-      field,
-    });
+    ["baseText", { ownerId, baseText: "\n\t " }],
+    ["baseText", { ownerId, baseText: "x".repeat(MAX_PROMPT_TEXT_LENGTH + 1) }],
+    ["ownerId", { ownerId: "", baseText: "texto" }],
+  ])("rechaza un prompt con %s inválido", async (field, input) => {
+    await expect(service.createProject(input)).rejects.toMatchObject({ name: "ValidationError", field });
+    expect(await service.listRecentProjects(ownerId)).toEqual([]);
   });
 
-  it("NEXO-FOUNDATION-003: crear una versión no reemplaza el texto base del proyecto", async () => {
-    const project = await service.createProject({ ownerId, name: "P", baseText: "Original" });
-    const version = await service.addVersion(project.id, "Versión mejorada");
+  it("NEXO-PROMPT-602: tras varios guardados solo queda el último texto y el original no cambia", async () => {
+    const { project } = await service.createProject({ ownerId, baseText: "Original" });
+    await service.saveText({ projectId: project.id, content: "Primero", source: "manual" }, 1);
+    await service.saveText({ projectId: project.id, content: "Segundo", source: "guided" }, 2);
 
-    expect(version).toMatchObject({ projectId: project.id, number: 1, source: "manual" });
-    expect((await service.getProject(project.id)).baseText).toBe("Original");
+    const current = await service.getProject(project.id);
+    expect(current.text).toMatchObject({ content: "Segundo", source: "guided", revision: 3 });
+    expect(current.project.baseText).toBe("Original");
   });
 
-  it("NEXO-FOUNDATION-004: modificar una versión crea otra y la anterior sigue recuperable", async () => {
-    const project = await service.createProject({ ownerId, name: "P", baseText: "Original" });
-    const v1 = await service.addVersion(project.id, "Contenido v1");
-
-    const v2 = await service.reviseVersion(project.id, v1.number, "Contenido v1 editado");
-
-    expect(v2.number).toBe(2);
-    expect(v2.id).not.toBe(v1.id);
-    expect(await service.getVersion(project.id, 1)).toEqual(v1);
-    expect((await service.getVersion(project.id, 1)).content).toBe("Contenido v1");
-    expect((await service.listVersions(project.id)).map((v) => v.content)).toEqual([
-      "Contenido v1",
-      "Contenido v1 editado",
-    ]);
+  it("NEXO-PROMPT-605: rechaza guardar sobre un estado viejo", async () => {
+    const { project } = await service.createProject({ ownerId, baseText: "Original" });
+    await service.saveText({ projectId: project.id, content: "Nuevo", source: "manual" }, 1);
+    await expect(service.saveText({ projectId: project.id, content: "Obsoleto", source: "manual" }, 1)).rejects.toBeInstanceOf(PromptTextConflictError);
+    expect((await service.getProject(project.id)).text.content).toBe("Nuevo");
   });
 
-  it("rechaza guardar desde una versión que ya no está activa", async () => {
-    const project = await service.createProjectWithInitialVersion({ ownerId, name: "P", baseText: "Original" });
-    await service.saveNewVersion(project.project.id, 1, "Edición nueva");
-
-    await expect(service.saveNewVersion(project.project.id, 1, "Edición obsoleta")).rejects.toBeInstanceOf(
-      PromptVersionConflictError,
-    );
-    expect((await service.listVersions(project.project.id)).map((version) => version.content)).toEqual([
-      "Original",
-      "Edición nueva",
-    ]);
+  it("rechaza textos vacíos u orígenes no admitidos sin tocar lo guardado", async () => {
+    const { project } = await service.createProject({ ownerId, baseText: "Original" });
+    await expect(service.saveText({ projectId: project.id, content: "   ", source: "manual" }, 1)).rejects.toBeInstanceOf(ValidationError);
+    await expect(service.saveText({ projectId: project.id, content: "x", source: "ai" as never }, 1)).rejects.toBeInstanceOf(ValidationError);
+    expect((await service.getProject(project.id)).text.revision).toBe(1);
   });
 
-  it("las versiones devueltas son inmutables en memoria", async () => {
-    const project = await service.createProject({ ownerId, name: "P", baseText: "B" });
-    const v1 = await service.addVersion(project.id, "Contenido");
-    expect(() => {
-      (v1 as { content: string }).content = "alterado";
-    }).toThrow(TypeError);
+  it("NEXO-PROMPT-614: la lista nunca pasa de 10 prompts", async () => {
+    for (let index = 0; index < MAX_SAVED_PROMPTS + 3; index++) await service.createProject({ ownerId, baseText: `Prompt ${index}` });
+    const names = (await service.listRecentProjects(ownerId)).map((project) => project.name);
+    expect(names).toHaveLength(MAX_SAVED_PROMPTS);
+    expect(names[0]).toBe("Prompt 12");
+    expect(names.at(-1)).toBe("Prompt 3");
   });
 
-  it("no permite revisar una versión inexistente", async () => {
-    const project = await service.createProject({ ownerId, name: "P", baseText: "B" });
-    await expect(service.reviseVersion(project.id, 7, "x")).rejects.toBeInstanceOf(
-      PromptVersionNotFoundError,
-    );
-    expect(await service.listVersions(project.id)).toEqual([]);
-  });
-
-  it("rechaza versiones con contenido vacío u origen no admitido", async () => {
-    const project = await service.createProject({ ownerId, name: "P", baseText: "B" });
-    await expect(service.addVersion(project.id, "   ")).rejects.toBeInstanceOf(ValidationError);
-    await expect(
-      service.addVersion(project.id, "x", "ai" as unknown as "manual"),
-    ).rejects.toBeInstanceOf(ValidationError);
-  });
-
-  it("informa de proyectos inexistentes", async () => {
-    await expect(service.getProject(randomUUID())).rejects.toBeInstanceOf(
-      PromptProjectNotFoundError,
-    );
+  it("informa de prompts inexistentes", async () => {
+    await expect(service.getProject(randomUUID())).rejects.toBeInstanceOf(PromptProjectNotFoundError);
   });
 });

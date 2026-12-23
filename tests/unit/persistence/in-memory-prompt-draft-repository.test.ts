@@ -4,4 +4,4 @@ import { InMemoryPromptDraftRepository } from "@/infrastructure/persistence/in-m
 import { validAnalysisPayload } from "../../support/analysis-fixtures";
 import { describePromptDraftRepositoryContract } from "../../support/prompt-draft-repository.contract";
 
-describePromptDraftRepositoryContract("memoria", async () => ({ repository: new InMemoryPromptDraftRepository(), analysis: { id: randomUUID(), projectId: randomUUID(), sourceVersionId: randomUUID(), providerType: "anthropic", model: "fixture", createdAt: new Date(), ...parsePromptAnalysisResult(validAnalysisPayload()) } satisfies PromptAnalysis }));
+describePromptDraftRepositoryContract("memoria", async () => ({ repository: new InMemoryPromptDraftRepository(), analysis: { id: randomUUID(), projectId: randomUUID(), sourceTextId: randomUUID(), sourceRevision: 1, providerType: "anthropic", model: "fixture", createdAt: new Date(), ...parsePromptAnalysisResult(validAnalysisPayload()) } satisfies PromptAnalysis }));

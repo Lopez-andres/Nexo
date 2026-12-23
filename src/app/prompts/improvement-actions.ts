@@ -5,11 +5,10 @@ import { handleImprovementAction } from "./improvement-handlers";
 
 export async function improvePromptAction(input: {
   projectId: string;
-  action: "diagnose" | "recommend" | "apply" | "variants" | "adjust" | "rewrite" | "confirm";
+  action: "diagnose" | "recommend" | "apply" | "variants" | "adjust" | "rewrite";
   techniques?: readonly { id: string; name: string; purpose: string; instruction: string }[];
   count?: number;
   instruction?: string;
-  expectedVersionNumber?: number;
   content?: string;
 }) {
   return handleImprovementAction(getPromptImprovementService, input);
