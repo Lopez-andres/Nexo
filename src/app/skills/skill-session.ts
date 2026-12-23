@@ -85,8 +85,9 @@ export function previousStep({ answers }: Pick<SkillSessionState, "answers">, fr
 /** Archivo armado solo con las respuestas de la persona. */
 const plainDraft = ({ name, description, answers }: SkillSessionState): SkillDraft => ({ name, description, sections: toSkillSections(answers) });
 
+/** Una sección vacía y una omitida dan el mismo archivo: al crear la skill, las vacías pasan a omitidas. */
 const sourceOf = ({ target, toolName, idea, name, description, answers }: SkillSessionState) =>
-  JSON.stringify([target, toolName, idea, name, description, SKILL_SECTION_KEYS.map((key) => (answers[key].state === "omitted" ? null : composeSkillAnswer(answers[key])))]);
+  JSON.stringify([target, toolName, idea, name, description, SKILL_SECTION_KEYS.map((key) => (answers[key].state === "omitted" ? "" : composeSkillAnswer(answers[key])))]);
 
 export interface SkillFile {
   readonly draft: SkillDraft;

@@ -21,10 +21,13 @@ export function pendingDecision(sectionKey: PromptSectionKey): SectionDecision {
 export const MAX_SECTION_TEXT_LENGTH = 4000;
 export const DRAFT_WARNING_LENGTH = 12000;
 
+/** En español y en inglés, cada grupo en el orden de `PROMPT_SECTION_KEYS`. */
 export const SECTION_HEADINGS = ["rol", "tarea", "audiencia", "contexto", "tono", "formato", "ejemplos", "role", "task", "audience", "context", "tone", "format", "examples"];
-const sectionHeading = (line: string): string | null => {
+/** Sección que abre un encabezado, en cualquiera de los dos idiomas: la IA puede no usar el del borrador. */
+const sectionHeading = (line: string): PromptSectionKey | null => {
   const title = /^#{1,3}\s+(.+?)\s*:?\s*$/.exec(line)?.[1]?.toLowerCase();
-  return title !== undefined && SECTION_HEADINGS.includes(title) ? title : null;
+  const position = title === undefined ? -1 : SECTION_HEADINGS.indexOf(title);
+  return PROMPT_SECTION_KEYS[position % PROMPT_SECTION_KEYS.length] ?? null;
 };
 
 /**

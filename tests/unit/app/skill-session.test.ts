@@ -131,6 +131,16 @@ describe("moldeado (NEXO-SKILL-015 a 019)", () => {
     expect(outcomes).toEqual(["analyze:ok", "shape:ok"]);
   });
 
+  it("crear con secciones sin responder no la da por desactualizada", async () => {
+    const { session, state } = await analyzed();
+    session.goTo("meta");
+    await session.shape();
+    expect(state().answers.examples.state).toBe("omitted");
+    expect(staleReason(state())).toBeNull();
+    session.markDownloaded();
+    expect(hasUnsavedSkill(state())).toBe(false);
+  });
+
   it("NEXO-SKILL-017: Deshacer vuelve al archivo de la persona", async () => {
     const { session, state } = await answered();
     const before = skillFile(state()).markdown;

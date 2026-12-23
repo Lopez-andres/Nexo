@@ -1,11 +1,12 @@
 import type { PromptProposal } from "@/domain/prompt-improvement";
 
+import { callAi } from "../_components/ai-call";
 import { trackAiCall } from "../_components/activity";
 import type { SoundName } from "../_components/sounds";
 import { saveTextAction } from "./actions";
-import { analyzePromptAction } from "./analysis-actions";
+import type { AnalyzeResult } from "./analysis-handlers";
 import { previewDraftAction, saveDraftDecisionAction } from "./draft-actions";
-import { improvePromptAction } from "./improvement-actions";
+import type { ImprovementResult } from "./improvement-handlers";
 import { PromptSession, type PromptOperation, type PromptSessionData, type PromptSessionServices } from "./prompt-session";
 
 /**
@@ -15,14 +16,14 @@ import { PromptSession, type PromptOperation, type PromptSessionData, type Promp
 
 const DONE_SOUND: Record<PromptOperation, SoundName> = { analyze: "levelup", write: "levelup", adjust: "coin" };
 
-async function improve(input: Parameters<typeof improvePromptAction>[0]) {
-  const result = await improvePromptAction(input);
-  return result.ok ? { ok: true as const, data: (result.data as { readonly data: PromptProposal }).data } : result;
+async function improve(input: { readonly projectId: string; readonly action: "adjust" | "rewrite"; readonly instruction?: string; readonly content?: string }) {
+  const result = await callAi<ImprovementResult<{ readonly data: PromptProposal }>>("prompts.improve", input);
+  return result.ok ? { ok: true as const, data: result.data.data } : result;
 }
 
 const services: PromptSessionServices = {
   saveText: (input) => saveTextAction(input).then((result) => { historyChanged = true; return result; }),
-  analyze: (projectId) => analyzePromptAction({ projectId }).then((result) => { historyChanged = true; return result; }),
+  analyze: (projectId) => callAi<AnalyzeResult>("prompts.analyze", { projectId }).then((result) => { historyChanged = true; return result; }),
   saveDecision: (projectId, analysisId, decision) => saveDraftDecisionAction({ projectId, analysisId, decision }),
   preview: (projectId, analysisId) => previewDraftAction({ projectId, analysisId }),
   rewrite: (projectId, draft) => improve({ projectId, action: "rewrite", content: draft }),

@@ -9,7 +9,7 @@ import { removeSectionsMissingFromDraft } from "@/domain/prompt-draft";
 import type { PromptProjectId } from "@/domain/prompt-project";
 import { CHANGE_SUMMARY_RULE, WRITING_RULES } from "@/domain/prompt-techniques";
 import { MAX_PROMPT_TEXT_LENGTH } from "@/domain/prompt-text";
-import { mentionsLength, withoutWordLimit, withWordLimit, WORD_LIMIT_RULE, wordLimitOf } from "@/domain/response-word-limit";
+import { mentionsLength, restoreWordLimit, withoutWordLimit, WORD_LIMIT_RULE, wordLimitOf } from "@/domain/response-word-limit";
 
 const JSON_RULES = "Devuelve únicamente JSON válido conforme al formato solicitado. No incluyas razonamiento privado ni texto fuera del JSON.";
 const DIAGNOSIS_INSTRUCTIONS = `${JSON_RULES} Formato: {\"findings\":[{\"severity\":\"high|medium|low\",\"evidence\":\"fragmento literal\",\"issue\":\"problema\",\"suggestion\":\"mejora concreta\"}]}. Usa evidencia literal del prompt y no incluyas puntaje.`;
@@ -85,8 +85,7 @@ export interface ImprovementResult<T> {
 /** Lee la propuesta y repone el límite de palabras, salvo que la persona pidiera cambiarlo (NEXO-PROMPT-705). */
 const keepingWordLimit = (instruction = "") => (payload: unknown, text: string): PromptProposal => {
   const proposal = parsePromptProposal(payload);
-  const limit = wordLimitOf(text);
-  return limit === null || mentionsLength(instruction) ? proposal : { ...proposal, content: withWordLimit(proposal.content, limit) };
+  return mentionsLength(instruction) ? proposal : { ...proposal, content: restoreWordLimit(proposal.content, text) };
 };
 
 export class PromptImprovementService {
@@ -124,9 +123,7 @@ export class PromptImprovementService {
     if (typeof draft !== "string" || !draft.trim() || draft.length > MAX_PROMPT_TEXT_LENGTH) throw new Error("invalid_draft");
     const parse = (payload: unknown, text: string) => {
       const proposal = parsePromptProposal(payload);
-      const content = removeSectionsMissingFromDraft(proposal.content, draft);
-      const limit = wordLimitOf(text);
-      return { ...proposal, content: limit === null ? content : withWordLimit(content, limit) };
+      return { ...proposal, content: restoreWordLimit(removeSectionsMissingFromDraft(proposal.content, draft), text) };
     };
     return this.run(projectId, REWRITE_INSTRUCTIONS, "proposal", parse, {}, 1, draft);
   }

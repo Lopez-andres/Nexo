@@ -132,6 +132,12 @@ test.describe("texto único", () => {
     await button(page, "Copiar").click();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`${REWRITTEN}\n`);
 
+    await sheet(page).fill("Seguí corrigiendo el texto de la IA.");
+    await button(page, "Deshacer").click();
+    await expect(sheet(page)).toHaveValue("Mi edición a mano.");
+    // Lo que se corrigió después de la IA también se recupera.
+    await button(page, "Deshacer").click();
+    await expect(sheet(page)).toHaveValue("Seguí corrigiendo el texto de la IA.");
     await button(page, "Deshacer").click();
     await expect(sheet(page)).toHaveValue("Mi edición a mano.");
     await expect(saveState(page)).toHaveText("Guardado");
@@ -386,6 +392,33 @@ test.describe("carga, sonidos y movimiento", () => {
     await expect(page.getByRole("status", { name: "Estado: Listo" })).toBeVisible();
     await page.reload();
     await expect(sheet(page)).toHaveValue(`${REWRITTEN}\n`);
+  });
+
+  test("NEXO-PROMPT-601: lo que se escribe durante una llamada a la IA se guarda sin esperarla", async ({ page, request }) => {
+    await start(page, "Texto que cambia durante el análisis.");
+    await fakeProvider(request, { scenario: "timeout" });
+    await sheet(page).fill("Primera edición.");
+    await expect(page.getByText("Cambiaste el texto después del análisis")).toBeVisible();
+    await button(page, "Volver a analizar").click();
+    await expect(page.locator('[data-loading="prompts.analyze"]')).toBeVisible();
+    await sheet(page).fill("Escrito mientras la IA trabaja.");
+    await expect(saveState(page)).toHaveText("Guardado");
+    const other = await page.context().newPage();
+    await other.goto(page.url());
+    await expect(sheet(other)).toHaveValue("Escrito mientras la IA trabaja.");
+  });
+
+  test("NEXO-UI-025: una skill no espera a que termine la llamada de Prompts", async ({ page, request }) => {
+    await start(page, "Texto con una llamada lenta.");
+    await answerUntilLast(page);
+    await fakeProvider(request, { scenario: "timeout" });
+    await button(page, "Terminar").click();
+    await expect(page.locator('[data-loading="prompts.write"]')).toBeVisible();
+    await moduleLink(page, "Skills").click();
+    await fakeProvider(request);
+    await page.getByLabel("Idea de la skill").fill("Revisar pull requests");
+    await button(page, "Analizar idea").click();
+    await expect(page.getByRole("heading", { level: 1, name: "revisar-pull-requests" })).toBeVisible();
   });
 
   test("NEXO-UI-026: cada momento suena y el silencio se recuerda", async ({ page }) => {

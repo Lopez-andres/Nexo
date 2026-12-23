@@ -46,8 +46,8 @@ describe("límite de palabras de la respuesta (SPEC-PROMPT-007)", () => {
   });
 
   it("NEXO-PROMPT-705: reconoce cuándo se pide cambiar la extensión", () => {
-    for (const text of ["Sube el límite a 500", "máximo 300 palabras", "Cambia la extensión", "Remove the word limit"]) expect(mentionsLength(text), text).toBe(true);
-    for (const text of ["Cambia el tono a uno más cercano.", "Agrega un ejemplo", "Use a table", "Una sola pala"]) expect(mentionsLength(text), text).toBe(false);
+    for (const text of ["Sube el límite a 500", "máximo 300 palabras", "Cambia la extensión", "Remove the word limit", "Quita el límite de palabras.", "Ajusta la extensión a algo breve", "Usa menos palabras", "en 80 palabras", "Raise the limit to 500", "Cut the response length"]) expect(mentionsLength(text), text).toBe(true);
+    for (const text of ["Cambia el tono a uno más cercano.", "Agrega un ejemplo", "Use a table", "Una sola pala", "Agrega palabras clave", "cinco palabras clave", "300 palabras clave", "Usa palabras más sencillas", "Aclara que no hay límite de edad", "Exporta con extensión .csv", "una extensión de Chrome", "Mention the credit limit rules", "Use simple words"]) expect(mentionsLength(text), text).toBe(false);
   });
 
   it("un texto enorme no bloquea", () => {

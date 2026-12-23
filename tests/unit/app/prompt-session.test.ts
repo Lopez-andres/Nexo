@@ -230,8 +230,23 @@ describe("llamadas a la IA", () => {
     expect(outcomes).toEqual(["write:ok"]);
 
     await session.undoLastChange();
-    expect(session.getState()).toMatchObject({ text: "Base editada a mano", finished: false, undo: null, saveState: "saved" });
+    expect(session.getState()).toMatchObject({ text: "Base editada a mano", finished: false, undo: { text: "Escrito por la IA", finished: true }, saveState: "saved" });
     expect(store.content).toBe("Base editada a mano");
+  });
+
+  it("NEXO-PROMPT-603: deshacer no pierde lo que se escribió después del cambio de la IA", async () => {
+    const { services, store } = fakeServices();
+    const session = new PromptSession(data(), services);
+    session.setAdjustment("Más corto");
+    await session.adjust();
+    session.edit("Ajustado y seguido a mano");
+    await session.undoLastChange();
+    expect(session.getState()).toMatchObject({ text: "Base", saveState: "saved" });
+    expect(session.getState().changeSummary).toBe("Volviste al texto anterior.");
+    // Deshacer también se puede deshacer.
+    await session.undoLastChange();
+    expect(session.getState()).toMatchObject({ text: "Ajustado y seguido a mano", saveState: "saved", changeSummary: "Resumen de Ajustado" });
+    expect(store.content).toBe("Ajustado y seguido a mano");
   });
 
   it("Deshacer desaparece al salir", async () => {
@@ -321,6 +336,9 @@ describe("llamadas a la IA", () => {
     await session.undoLastChange();
     expect(session.getState().text).toBe("Escrito por la IA y corregido a mano");
     expect(session.getState().savedDecisions[0]!.selectedOptions).toEqual(["Editor"]);
+    await session.undoLastChange();
+    expect(session.getState()).toMatchObject({ text: "Ajustado", finished: true });
+    expect(session.getState().savedDecisions[0]!.selectedOptions).toEqual(["Analista"]);
   });
 
   it("volver a analizar empieza las preguntas de nuevo y conserva el texto", async () => {

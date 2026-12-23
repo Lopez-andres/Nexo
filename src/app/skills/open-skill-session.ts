@@ -1,14 +1,17 @@
+import type { ShapedSkill, SkillAnalysis } from "@/domain/skill-analysis";
+
 import { trackAiCall } from "../_components/activity";
+import { callAi } from "../_components/ai-call";
 import type { SoundName } from "../_components/sounds";
-import { analyzeSkillAction, describeSkillAction, shapeSkillAction } from "./actions";
+import type { SkillActionResult } from "./handlers";
 import { SkillSession, hasUnsavedSkill, type SkillOperation } from "./skill-session";
 
 const DONE_SOUND: Record<SkillOperation, SoundName> = { analyze: "levelup", describe: "coin", shape: "levelup" };
 
 const create = () => new SkillSession({
-  analyze: analyzeSkillAction,
-  describe: describeSkillAction,
-  shape: shapeSkillAction,
+  analyze: (input) => callAi<SkillActionResult<SkillAnalysis>>("skills", { ...input, action: "analyze" }),
+  describe: (input) => callAi<SkillActionResult<string[]>>("skills", { ...input, action: "variants" }),
+  shape: (input) => callAi<SkillActionResult<ShapedSkill>>("skills", { ...input, action: "shape" }),
   track: (kind) => trackAiCall("skills", `skills.${kind}`, DONE_SOUND[kind]),
   now: () => Date.now(),
 });

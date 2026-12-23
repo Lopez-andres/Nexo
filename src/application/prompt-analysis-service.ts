@@ -41,10 +41,14 @@ export class PromptAnalysisService {
     const output = await analyzer.analyze({ promptText: promptText.trim() ? promptText : text.content });
     const { title: rawTitle, result } = parseAnalyzerOutput(output.payload);
 
+    // El límite de palabras se puede mover mientras la IA analiza: eso no deja atrás el análisis (NEXO-PROMPT-706).
+    const current = await this.projects.findCurrentText(projectId);
+    const follows = current !== null && withoutWordLimit(current.content) === promptText;
+
     const analysis = await this.analyses.save({
       projectId,
       sourceTextId: text.id,
-      sourceRevision: text.revision,
+      sourceRevision: follows ? current.revision : text.revision,
       providerType: output.providerType,
       model: output.model,
       ...result,

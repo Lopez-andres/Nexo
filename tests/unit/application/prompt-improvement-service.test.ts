@@ -190,6 +190,22 @@ describe("PromptImprovementService", () => {
       }
     });
 
+    it("NEXO-PROMPT-701: si la IA olvida la línea en un prompt en inglés, se repone en inglés", async () => {
+      const line = "Word limit for the response: 200.";
+      const written = await setup(`Summarize.\n\n${line}`, "## Task\n\nSummarize.");
+      expect((await written.service.rewriteDraft(written.project.id, "## Task\n\nSummarize.")).data.content.trim()).toBe(`## Task\n\nSummarize.\n\n${line}`);
+      const adjusted = await setup(`Summarize.\n\n${line}`, "Summarize with humor.");
+      expect((await adjusted.service.adjust(adjusted.project.id, "Change the tone")).data.content).toBe(`Summarize with humor.\n\n${line}`);
+    });
+
+    it("NEXO-PROMPT-705: «palabras clave» o «límite de edad» no apagan el límite", async () => {
+      for (const instruction of ["Agrega palabras clave", "Aclara que no hay límite de edad"]) {
+        const { project, service, input } = await setup(`Resume.\n\n${LINE}`, "Resume mejor.");
+        expect((await service.adjust(project.id, instruction)).data.content).toBe(`Resume mejor.\n\n${LINE}`);
+        expect(input().parameters).toEqual({ adjustment: instruction, wordLimit: 200 });
+      }
+    });
+
     it("sin límite activo no añade nada y respeta el que la IA tomó del texto de la persona", async () => {
       const none = await setup("Resume.", "## Tarea\n\nResume.");
       expect((await none.service.rewriteDraft(none.project.id, "## Tarea\n\nResume.")).data.content).toBe("## Tarea\n\nResume.\n");

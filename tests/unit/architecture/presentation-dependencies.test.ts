@@ -9,7 +9,7 @@ import { PROJECT_ROOT } from "../../support/test-env";
  * NEXO-PROMPT-209: la presentación (`src/app`) usa casos de uso a través de
  * la raíz de composición y nunca accede a Prisma directamente.
  * NEXO-AI-001: la presentación no importa SDKs de IA ni adaptadores; el
- * análisis llega por la acción de servidor y la raíz de composición. La única
+ * análisis llega por la ruta `/api/ai` y la raíz de composición. La única
  * acción de análisis de prompts es «Analizar prompt» del panel (SPEC-AI-001
  * sustituye la restricción de NEXO-PROMPT-208); el creador de skills tiene la
  * suya, «Analizar idea» (SPEC-SKILL-001).
@@ -57,7 +57,7 @@ describe("Dependencias de la presentación (NEXO-PROMPT-209)", () => {
     }
   });
 
-  it("solo la entrada y el panel de cada módulo ofrecen analizar, mediante acciones de servidor", () => {
+  it("solo la entrada y el panel de cada módulo ofrecen analizar, mediante la ruta de IA", () => {
     const offering = files.filter(([, file]) =>
       /<(button|Link|a)\b[^>]*>[^<]*(analiz|mejorar con|generar con)/i.test(readFileSync(file, "utf8")),
     );
@@ -67,16 +67,16 @@ describe("Dependencias de la presentación (NEXO-PROMPT-209)", () => {
       "src/app/skills/skill-pane.tsx",
       "src/app/skills/skill-workspace.tsx",
     ]);
-    // El panel solo avisa a la sesión del prompt; ella recibe la acción de servidor.
-    expect(readFileSync(path.join(APP_DIR, "prompts", "prompt-sessions.ts"), "utf8")).toContain('from "./analysis-actions"');
+    // El panel solo avisa a la sesión del prompt; ella llama a la ruta de IA.
+    expect(readFileSync(path.join(APP_DIR, "prompts", "prompt-sessions.ts"), "utf8")).toContain('from "../_components/ai-call"');
     expect(readFileSync(path.join(APP_DIR, "prompts", "[projectId]", "studio.tsx"), "utf8")).toMatch(/^\s*["']use client["']/);
     expect(readFileSync(path.join(APP_DIR, "prompts", "[projectId]", "sections-pane.tsx"), "utf8")).not.toMatch(/actions"/);
     // La entrada solo crea el prompt; el análisis empieza en el estudio.
     const start = readFileSync(path.join(APP_DIR, "prompts", "prompt-start.tsx"), "utf8");
     expect(start).toContain('from "./actions"');
-    expect(start).not.toContain("analysis-actions");
+    expect(start).not.toContain("ai-call");
     // Igual en skills: las pantallas solo avisan a su sesión.
-    expect(readFileSync(path.join(APP_DIR, "skills", "open-skill-session.ts"), "utf8")).toContain('from "./actions"');
+    expect(readFileSync(path.join(APP_DIR, "skills", "open-skill-session.ts"), "utf8")).toContain('from "../_components/ai-call"');
     for (const name of ["skill-workspace.tsx", "skill-pane.tsx", "skill-sheet.tsx"]) {
       const source = readFileSync(path.join(APP_DIR, "skills", name), "utf8");
       expect(source).toMatch(/^\s*["']use client["']/);
@@ -84,9 +84,12 @@ describe("Dependencias de la presentación (NEXO-PROMPT-209)", () => {
     }
   });
 
-  it("la acción de análisis se ejecuta en el servidor", () => {
-    for (const file of [path.join(APP_DIR, "prompts", "analysis-actions.ts"), path.join(APP_DIR, "skills", "actions.ts")]) {
-      expect(readFileSync(file, "utf8")).toMatch(/^\s*["']use server["']/);
+  it("la IA solo se llama desde la ruta: una acción de servidor haría esperar al guardado (NEXO-PROMPT-601)", () => {
+    const callers = files.filter(([, file]) => /get(PromptAnalysis|PromptImprovement|SkillCreator)Service/.test(readFileSync(file, "utf8")));
+    expect(callers.map(([relative]) => relative)).toEqual(["src/app/api/ai/route.ts"]);
+    for (const [, file] of files) {
+      const source = readFileSync(file, "utf8");
+      if (/^\s*["']use server["']/.test(source)) expect(source).not.toMatch(/handle(AnalyzePrompt|ImprovementAction|SkillAction)/);
     }
   });
 });

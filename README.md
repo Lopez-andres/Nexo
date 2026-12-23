@@ -171,7 +171,7 @@ src/
     composition.ts   Único punto donde la aplicación conecta casos de uso con Prisma.
   config/            Lectura y validación de variables de entorno.
   health/            Lógica de la comprobación de salud.
-  app/               Next.js: prompts, skills y /api/health.
+  app/               Next.js: prompts, skills, /api/ai (llamadas a la IA) y /api/health.
                      No importa Prisma: usa los casos de uso mediante composition.ts.
 prisma/              Esquema y migraciones.
 tests/               Pruebas unitarias, de integración y contratos compartidos.

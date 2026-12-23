@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assembleDraft, sectionChangeInstruction, validateSectionDecision, type SectionDecision } from "../../../src/domain/prompt-draft";
+import { assembleDraft, removeSectionsMissingFromDraft, sectionChangeInstruction, validateSectionDecision, type SectionDecision } from "../../../src/domain/prompt-draft";
 import { parsePromptAnalysisResult } from "../../../src/domain/prompt-analysis";
 import { validAnalysisPayload } from "../../support/analysis-fixtures";
 
@@ -43,5 +43,12 @@ describe("prompt draft", () => {
     expect(change).toContain("editado a mano");
     expect(change).not.toMatch(/Tres viñetas/);
     expect(sectionChangeInstruction({ label: "Rol", section: role, decision: decisions[0]! })).toMatch(/^Quita del prompt la sección «Rol»/);
+  });
+});
+
+describe("secciones omitidas en el texto de la IA (NEXO-PROMPT-011)", () => {
+  const draft = "## Tarea\n\nResumir.\n";
+  it("reconoce la misma sección aunque la IA escriba el encabezado en otro idioma", () => {
+    expect(removeSectionsMissingFromDraft("## Task\n\nSummarize.\n\n## Role\n\nEditor.", draft)).toBe("## Task\n\nSummarize.\n");
   });
 });

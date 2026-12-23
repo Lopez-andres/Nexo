@@ -37,6 +37,8 @@ export interface PromptSessionData {
 interface Undo {
   readonly text: string;
   readonly finished: boolean;
+  /** Lo que cuenta «Qué cambió» al volver a este texto. */
+  readonly summary: string;
   /** Respuesta que tenía la sección cambiada, si el cambio vino de una sección. */
   readonly decision?: SectionDecision;
 }
@@ -83,6 +85,7 @@ export interface PromptSessionServices {
 
 const GENERIC_FAILURE = "No se pudo completar la acción. Lo que escribiste sigue en pantalla; inténtalo de nuevo.";
 const CONFLICT_FIRST = "Este prompt cambió en otra pestaña. Elige en la hoja con qué texto seguir antes de continuar.";
+const RESTORED_SUMMARY = "Volviste al texto anterior.";
 const LONG_TEXT = "El prompt supera los 12.000 caracteres: los textos largos pueden diluir las instrucciones.";
 
 const clean = (value: string | null) => value?.trim() || null;
@@ -415,16 +418,21 @@ export class PromptSession {
 
   /** Recupera el texto anterior al último cambio de la IA y lo guarda (NEXO-PROMPT-603). */
   async undoLastChange(): Promise<void> {
-    const { undo } = this.state;
+    const { undo, text, finished, changeSummary, savedDecisions } = this.state;
     if (!undo || this.isBusy()) return;
-    this.set({ text: undo.text, finished: undo.finished, undo: null, changeSummary: null, sheetMessage: null });
+    // Lo que se reemplaza puede tener ediciones a mano: deshacer otra vez lo recupera.
+    const decision = undo.decision && savedDecisions.find((item) => item.sectionKey === undo.decision!.sectionKey);
+    this.set({
+      text: undo.text, finished: undo.finished, changeSummary: undo.summary, sheetMessage: null,
+      undo: { text, finished, summary: changeSummary ?? RESTORED_SUMMARY, ...(decision ? { decision } : {}) },
+    });
     this.scheduleSave();
     await this.flush();
     if (undo.decision && this.state.analysis) await this.saveDecision(undo.decision);
   }
 
   private async applyProposal(proposal: PromptProposal, finished: boolean, decision?: SectionDecision): Promise<void> {
-    const undo: Undo = { text: this.state.text, finished: this.state.finished, ...(decision ? { decision } : {}) };
+    const undo: Undo = { text: this.state.text, finished: this.state.finished, summary: RESTORED_SUMMARY, ...(decision ? { decision } : {}) };
     const long = [...proposal.content].length > DRAFT_WARNING_LENGTH;
     this.set({
       text: proposal.content, finished, undo, changeSummary: proposal.changeSummary,

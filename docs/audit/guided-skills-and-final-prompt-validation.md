@@ -52,6 +52,21 @@
 
 También se corrigieron fallos de la propia prueba: salir a una página en blanco con «atrás» y comparar el texto antes de que terminara ese guardado tardío.
 
+## Revisión del PR (2026-12-23)
+
+Cada fallo se reprodujo con una prueba antes de corregirlo.
+
+| Fallo | Corrección |
+|---|---|
+| Lo escrito mientras la IA trabajaba no se guardaba hasta que terminaba: el navegador ejecuta las acciones de servidor una tras otra | Las llamadas a la IA van por la ruta `/api/ai`, que solo acepta peticiones de la propia página (`ai-request.test.ts`, `prompts.spec.ts`) |
+| `Deshacer` descartaba lo corregido después del cambio de la IA | Lo reemplazado se conserva: `Deshacer` otra vez lo recupera (`prompt-session.test.ts`, `prompts.spec.ts`) |
+| Una skill recién creada con secciones vacías salía como desactualizada | Vacía y omitida cuentan igual (`skill-session.test.ts`) |
+| Si la IA escribía los encabezados en otro idioma, el prompt quedaba vacío | Se compara la sección, no su nombre (`prompt-draft.test.ts`) |
+| En un prompt en inglés, el límite se reponía en español | Se repone en el idioma que tenía (`prompt-improvement-service.test.ts`) |
+| «Palabras clave» o «límite de edad» en un ajuste apagaban la protección del límite | Solo cuentan los pedidos sobre la extensión (`response-word-limit.test.ts`) |
+
+Resultado: 733 pruebas unitarias y de integración, y 58 de navegador, aprobadas.
+
 ## Base local de Andrés
 
 - Copia de seguridad fuera del repositorio, restaurada en una base temporal y comparada antes de migrar.

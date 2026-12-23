@@ -69,6 +69,17 @@ describe("PromptAnalysisService (SPEC-AI-001)", () => {
     expect(analyze).toHaveBeenLastCalledWith({ promptText: line });
   });
 
+  it("NEXO-PROMPT-706: mover el límite mientras la IA analiza no deja atrás el análisis; cambiar el texto, sí", async () => {
+    const during = (content: string, revision: number) => analyze.mockImplementationOnce(async () => {
+      await projects.saveText({ projectId, content, source: "manual" }, revision);
+      return { providerType: "anthropic", model: "m", payload: validAnalyzerPayload() };
+    });
+    during("Resume el artículo.\n\nLímite de palabras en la respuesta: 200.", 1);
+    expect((await service.analyze(projectId)).analysis.sourceRevision).toBe(2);
+    during("Otro texto.", 2);
+    expect((await service.analyze(projectId)).analysis.sourceRevision).toBe(2);
+  });
+
   it("NEXO-AI-005: conserva como faltantes o ambiguas las secciones que el modelo no pudo determinar", async () => {
     const { analysis } = await service.analyze(projectId);
     const pending = analysis.sections.filter((s) => s.status !== "complete");
