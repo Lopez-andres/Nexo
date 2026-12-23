@@ -1345,6 +1345,12 @@
     overflow: auto;
   }
 
+  /* Con la ventana baja y un aviso visible, la hoja se desplaza por dentro. */
+  .sheet {
+    position: relative;
+    overflow: auto;
+  }
+
   .codeScroll {
     flex: 1 1 0;
     min-height: 120px;

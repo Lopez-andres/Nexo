@@ -1,0 +1,138 @@
+.login {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 72px;
+  min-height: calc(100dvh - var(--topbar-h) - 1px);
+  padding: 40px 0;
+}
+
+.entry {
+  max-width: 440px;
+}
+
+.entry h1 {
+  margin: 0 0 12px;
+  font-size: 2.6rem;
+  line-height: 1.1;
+}
+
+.lede {
+  margin: 0 0 28px;
+  color: var(--muted);
+  font-size: 1.06rem;
+}
+
+.google {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 12px 20px;
+  border: 1px solid #747775;
+  border-radius: 12px;
+  /* Colores de marca de Google: no cambian con el tema. */
+  background: #ffffff;
+  color: #1f1f1f;
+  font: 600 1rem/1.2 var(--sans);
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.google:hover {
+  background: #f3f6f4;
+}
+
+.google[aria-busy="true"] {
+  cursor: progress;
+}
+
+.privacy {
+  margin: 16px 0 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.error,
+.notice {
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  font-size: 0.95rem;
+}
+
+.error {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.notice {
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+
+.sample {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+  min-width: 0;
+}
+
+.sampleIdea {
+  padding: 10px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px 14px 14px 4px;
+  background: var(--panel);
+  color: var(--muted);
+}
+
+.sampleSheet {
+  width: 100%;
+  margin: 0;
+  padding: 18px 18px 18px 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  counter-reset: line;
+  list-style: none;
+  font: 400 0.92rem/1.75 var(--mono);
+}
+
+.sampleSheet li {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+
+.sampleSheet li::before {
+  counter-increment: line;
+  content: counter(line);
+  padding-right: 16px;
+  color: var(--muted);
+  text-align: right;
+}
+
+.sampleSheet li[data-heading] {
+  color: var(--teal-ink);
+  font-weight: 500;
+}
+
+@media (max-width: 900px) {
+  .login {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    justify-items: center;
+    gap: 0;
+    padding: 24px 0 48px;
+  }
+
+  .entry h1 {
+    font-size: 2.1rem;
+  }
+
+  .sample {
+    display: none;
+  }
+}

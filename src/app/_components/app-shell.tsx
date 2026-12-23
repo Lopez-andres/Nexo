@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
+import { AccountMenu, type AccountView } from "./account-menu";
 import { acknowledgeActivity, barStatus, getActivity, getServerActivity, subscribeActivity, type ModuleName } from "./activity";
 import styles from "./app-shell.module.css";
 import { SoundIcon } from "./icons";
@@ -27,8 +28,10 @@ function currentTheme(): "light" | "dark" {
   return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
 
-export function AppShell({ children }: { readonly children: ReactNode }) {
+export function AppShell({ account, children }: { readonly account: AccountView | null; readonly children: ReactNode }) {
   const pathname = usePathname() ?? "/";
+  // En la entrada no hay módulos a los que ir ni nada que contar.
+  const outside = pathname === "/login";
   const mode: ModuleName = pathname.startsWith("/skills") ? "skills" : "prompts";
   const activity = useSyncExternalStore(subscribeActivity, getActivity, getServerActivity);
   const soundOn = useSyncExternalStore(subscribeSound, isSoundOn, () => true);
@@ -82,11 +85,11 @@ export function AppShell({ children }: { readonly children: ReactNode }) {
     <div className={styles.app} data-mode={mode}>
       <header className={styles.topbar}>
         <div className={styles.barInner}>
-          <Link href="/prompts" className={styles.brand}>
+          <Link href={outside ? "/login" : "/prompts"} className={styles.brand}>
             <span className={styles.logo} aria-hidden="true" />
             Nexo
           </Link>
-          <nav className={styles.modes} aria-label="Módulos">
+          {outside ? <span /> : <nav className={styles.modes} aria-label="Módulos">
             <span className={styles.indicator} data-mode={mode} aria-hidden="true" />
             {MODES.map((item) => (
               <Link
@@ -99,9 +102,9 @@ export function AppShell({ children }: { readonly children: ReactNode }) {
                 {item.label}
               </Link>
             ))}
-          </nav>
+          </nav>}
           <div className={styles.barRight}>
-            <span className={styles.status} data-s={status.kind} role="status" aria-live="polite" aria-label={`Estado: ${status.text}`}>
+            {!outside && <><span className={styles.status} data-s={status.kind} role="status" aria-live="polite" aria-label={`Estado: ${status.text}`}>
               <i aria-hidden="true" />
               <span>{status.text}</span>
             </span>
@@ -114,7 +117,7 @@ export function AppShell({ children }: { readonly children: ReactNode }) {
               title={soundOn ? "Silenciar" : "Activar sonido"}
             >
               <SoundIcon on={soundOn} />
-            </button>
+            </button></>}
             <button
               type="button"
               className={styles.theme}
@@ -133,6 +136,7 @@ export function AppShell({ children }: { readonly children: ReactNode }) {
                 </g>
               </svg>
             </button>
+            {account && !outside && <AccountMenu account={account} />}
           </div>
         </div>
         <div className={styles.loadbar} data-on={status.kind === "busy" ? "true" : undefined} aria-hidden="true" />

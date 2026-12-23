@@ -1,48 +1,40 @@
 # Nexo
 
-Suite web para crear, refinar y reutilizar prompts y Agent Skills.
+[![CI](https://github.com/Lopez-andres/Nexo/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Lopez-andres/Nexo/actions/workflows/ci.yml)
+[![Licencia](https://img.shields.io/badge/licencia-Apache--2.0-0c6647)](LICENSE)
 
-Este repositorio empezó como una reconstrucción documentada del artefacto recuperado
-de Claude. Las funcionalidades se construyen a partir de especificaciones aprobadas.
+Convierte una idea en un prompt completo o en una Agent Skill lista para usar, paso a paso y con ayuda de la IA.
 
-## Estado
+![Estudio de prompts: preguntas a la izquierda y el texto del prompt a la derecha](docs/images/estudio.png)
 
-- **Prompts** ([SPEC-PROMPT-006](specs/prompt-creator/SPEC-PROMPT-006.md)): la IA analiza tu prompt, pregunta
-  lo que falta con opciones y lo escribe. Cada prompt tiene un solo texto, que se guarda solo. Se conservan
-  los últimos 10. Un control escribe en el prompt el límite de palabras de la respuesta
-  ([SPEC-PROMPT-007](specs/prompt-creator/SPEC-PROMPT-007.md)).
-- **Skills** ([SPEC-SKILL-001](specs/skills-creator/SPEC.md) y [002](specs/skills-creator/SPEC-SKILL-002.md)):
-  opciones para cada parte y un `SKILL.md` con las prácticas de Claude Code, Codex, Google Antigravity u otra
-  herramienta. No se guarda: se descarga.
-- **Interfaz** ([SPEC-UI-001](specs/ui/SPEC-UI-001.md) y [002](specs/ui/SPEC-UI-002.md)): todo en una pantalla,
-  con sonidos y carga que se pueden silenciar o reducir.
-- **IA** ([SPEC-AI-001](specs/ai/SPEC-AI-001.md)): API de Anthropic o, solo para uso personal en tu equipo, el
-  Claude Code que ya tengas instalado ([ADR-007](docs/architecture/ADR-007-claude-code-local-provider.md)).
+## Qué hace
 
-Todavía no hay autenticación ni conexiones de proveedor por usuario. Informes fue retirado del producto y
-`SPEC-REPORT-001` está `superseded`.
+- **Prompts.** La IA analiza tu texto, pregunta solo lo que falta con opciones y escribe el prompt. Hay un solo
+  texto, que se guarda solo. Se conservan los últimos 10.
+- **Skills.** Opciones para cada parte y un `SKILL.md` con las prácticas de Claude Code, Codex, Google Antigravity
+  u otra herramienta. No se guarda: se descarga.
+- **Cuentas.** Inicio de sesión con Google; cada persona ve solo sus prompts. En tu equipo puedes usarlo sin cuenta.
+- **IA.** API de Anthropic o, solo para uso personal en tu equipo, el Claude Code que ya tengas instalado
+  ([ADR-007](docs/architecture/ADR-007-claude-code-local-provider.md)).
 
-Base técnica según [ADR-002](docs/architecture/ADR-002-initial-stack.md): TypeScript, Next.js,
-PostgreSQL y Prisma.
+Hecho con TypeScript, Next.js, PostgreSQL y Prisma ([ADR-002](docs/architecture/ADR-002-initial-stack.md)).
 
-Las conexiones de proveedor por usuario no están decididas; [ADR-006](docs/architecture/ADR-006-provider-connections-draft.md)
-es solo un borrador de alternativas. La aplicación todavía usa un propietario local sin autenticación.
+## Empezar
 
-## Requisitos
-
-- Node.js 20.19 o superior (probado con Node 26) y npm.
-- PostgreSQL 17 o compatible. La forma más simple es Docker con Docker Compose.
-
-## Instalación
+Necesitas Node.js 20.19 o superior y PostgreSQL 17; lo más simple es Docker con Docker Compose.
 
 ```bash
-git clone <url-del-repositorio> nexo
+git clone https://github.com/Lopez-andres/Nexo.git nexo
 cd nexo
-npm install          # instala dependencias y genera el cliente Prisma (postinstall)
-cp .env.example .env # configuración local; nunca se versiona
+npm install                      # dependencias y cliente Prisma
+cp .env.example .env             # configuración local; nunca se versiona
+docker compose up -d --wait db   # base de datos local
+npm run db:deploy                # migraciones
+npm run dev                      # http://localhost:3000, solo desde este equipo
 ```
 
-`npm install` no necesita base de datos ni credenciales.
+Para usar la IA, define en `.env` la API key y el modelo, o `AI_PROVIDER="claude-code"`. Sin proveedor, Nexo
+funciona y explica qué falta.
 
 ## Configuración
 
@@ -67,6 +59,11 @@ Reglas:
 - La API key se lee únicamente en el servidor y nunca se envía al navegador.
 - Una cuenta de Claude Pro o Max no es una API key. Solo sirve con `AI_PROVIDER=claude-code`, en tu
   equipo y para ti: para atender a otras personas hace falta una API key ([ADR-007](docs/architecture/ADR-007-claude-code-local-provider.md)).
+| `AUTH_MODE` | `local`: sin cuenta y solo desde este equipo. `google`: inicio de sesión. Sin valor, nadie entra. | Sí |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Credenciales OAuth de Google Cloud Console. Solo servidor. | Con `AUTH_MODE=google`. |
+| `BETTER_AUTH_SECRET` | Firma las sesiones. Genérala con `openssl rand -base64 32`. | Con `AUTH_MODE=google`. |
+| `BETTER_AUTH_URL` | Dirección de la aplicación, sin ruta: `http://localhost:3000`. | Con `AUTH_MODE=google`. |
+| `AUTH_ALLOWED_EMAILS` | Correos que pueden entrar, separados por comas. `*` admite cualquier cuenta de Google. | Con `AUTH_MODE=google`. |
 
 ### Base de datos local con Docker
 
@@ -80,29 +77,28 @@ contraseñas. **Esta configuración es solo para desarrollo local.**
 
 Si usas otro PostgreSQL, crea dos bases y ajusta las URL de `.env`.
 
-## Desarrollo
+## Inicio de sesión con Google
 
-```bash
-docker compose up -d --wait db   # si usas la base local
-npm run db:deploy                # aplica las migraciones a DATABASE_URL
-npm run dev                      # http://localhost:3000 (solo desde este equipo)
-```
+Con `AUTH_MODE="local"` no hace falta nada: Nexo solo responde en este equipo. Para pedir cuenta:
 
-La aplicación también inicia sin base de datos. En ese caso la salud lo indica como
-`not_configured`.
+1. En [Google Cloud Console](https://console.cloud.google.com/auth/clients), crea un cliente OAuth de tipo
+   «Aplicación web».
+2. En «URI de redireccionamiento autorizados» escribe `http://localhost:3000/api/auth/callback/google` y, al
+   desplegar, la misma ruta con tu dominio.
+3. Escribe en `.env` las cinco variables de la tabla anterior y `AUTH_MODE="google"`.
+4. Ejecuta `npm run db:deploy` y reinicia.
 
-### Rutas de la aplicación
+Los prompts creados en modo local no pasan a la cuenta de Google. Detalles en
+[SPEC-AUTH-001](specs/auth/SPEC-AUTH-001.md) y [ADR-003](docs/architecture/ADR-003-google-sign-in.md).
+
+## Rutas
 
 | Ruta | Qué hace |
 |---|---|
-| `/prompts` | Entrada: prompt base e historial por fecha con los últimos 10. `/` lleva aquí. |
-| `/prompts/<id>` | Estudio de un prompt: preguntas a la izquierda y su texto, que se guarda solo, a la derecha. |
-| `/skills` | Creador de skills. No usa la base de datos. |
-
-Las rutas de prompts necesitan la base de datos. Sin autenticación todavía, todos los prompts
-pertenecen a un único usuario de espacio local (`espacio-local@nexo.invalid`) que se crea
-solo, y cualquiera que conozca la dirección de un prompt puede abrirlo. **No expongas la
-aplicación a otras personas hasta que exista autenticación.**
+| `/login` | Entrada con Google. En modo local lleva a `/prompts`. |
+| `/prompts` | Prompt base e historial por fecha. `/` lleva aquí. |
+| `/prompts/<id>` | Estudio: preguntas y texto del prompt. |
+| `/skills` | Creador de skills. |
 
 ### Comprobación de salud
 
@@ -145,6 +141,20 @@ y aplica todas las migraciones desde cero**. Así se comprueba que las migracion
 reproducibles y que el esquema resultante coincide con `prisma/schema.prisma`. Por seguridad,
 se niega a ejecutarse si el nombre de la base no termina en `_test`.
 
+## Calidad en cada cambio
+
+GitHub Actions revisa cada pull request ([`ci.yml`](.github/workflows/ci.yml)). No usa secretos: la IA y Google
+están simulados.
+
+| Trabajo | Qué bloquea |
+|---|---|
+| Tipos y pruebas | Errores de TypeScript, pruebas unitarias y de integración con PostgreSQL, y cobertura bajo el mínimo. |
+| Compilación y navegador | Que no compile o que falle un recorrido, el contraste, un tamaño de pantalla o el inicio de sesión. |
+| Dependencias | Avisos críticos en las dependencias de producción. |
+| Análisis de seguridad | CodeQL, en cada cambio y cada semana. |
+
+Dependabot propone las actualizaciones cada semana.
+
 ## Migraciones
 
 El esquema vive en [`prisma/schema.prisma`](prisma/schema.prisma) y las migraciones
@@ -165,29 +175,30 @@ revisa el SQL generado, ejecuta `npm run test:integration` y versiona la carpeta
 ```text
 src/
   domain/            Entidades, reglas y puertos. Sin dependencias externas.
-    ports/           Contratos de persistencia y del proveedor de IA.
   application/       Casos de uso de prompts y skills.
-  infrastructure/    Adaptadores: Prisma/PostgreSQL y repositorio en memoria.
+  infrastructure/    Adaptadores: Prisma, IA y autenticación.
     composition.ts   Único punto donde la aplicación conecta casos de uso con Prisma.
   config/            Lectura y validación de variables de entorno.
-  health/            Lógica de la comprobación de salud.
-  app/               Next.js: prompts, skills, /api/ai (llamadas a la IA) y /api/health.
-                     No importa Prisma: usa los casos de uso mediante composition.ts.
+  health/            Comprobación de salud.
+  app/               Next.js: login, prompts, skills, /api/ai, /api/auth y /api/health.
 prisma/              Esquema y migraciones.
-tests/               Pruebas unitarias, de integración y contratos compartidos.
+tests/               Unitarias, integración, navegador y contratos compartidos.
+specs/               Contrato funcional de cada módulo.
+docs/                Decisiones, contexto, auditorías y método.
 ```
 
-## Documentación
+## Cómo se trabaja
+
+Nexo sigue SDD: especificación aprobada, plan técnico, tareas, implementación y evidencia. Empieza por:
 
 - [Contexto del producto](docs/product/context.md)
-- [Auditoría del artefacto recuperado](docs/audit/recovered-artifact.md)
-- [Metodología de especificaciones](docs/workflow/specification-method.md)
-- [Flujo SDD](docs/workflow/sdd.md)
-- [Decisiones de arquitectura](docs/architecture/decisions.md)
 - [Especificaciones](specs/README.md)
+- [Decisiones de arquitectura](docs/architecture/decisions.md)
+- [Estrategia de pruebas](docs/testing/estrategia-de-pruebas.md)
+- [Flujo SDD](docs/workflow/sdd.md)
 
-## Roles de trabajo
+Andrés decide producto y alcance; las reglas para agentes de IA están en [AGENTS.md](AGENTS.md).
 
-- Claude: liderazgo técnico, arquitectura, especificaciones, planificación y aceptación técnica.
-- Codex: construcción, pruebas, revisión del diff y reporte de implementación.
-- Andrés: decisiones de producto y aprobación de cambios de alcance.
+## Licencia
+
+[Apache-2.0](LICENSE)

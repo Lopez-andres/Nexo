@@ -10,12 +10,12 @@ Este archivo es el índice de ADR. Las decisiones no se consolidan aquí sin sep
 - ADR-007 está aceptada: [proveedor local Claude Code](ADR-007-claude-code-local-provider.md) para uso personal con la suscripción de Andrés.
 - ADR-008 está aprobada: [un solo texto vigente por prompt](ADR-008-single-current-text.md), en lugar del historial de versiones.
 - ADR-006 tiene un borrador de opciones sin decisión: [conexiones de proveedor por usuario](ADR-006-provider-connections-draft.md).
-- No hay decisión sobre autenticación, autorización ni despliegue.
+- ADR-003 está construida y pendiente de aprobación: [inicio de sesión con Google mediante Better Auth](ADR-003-google-sign-in.md).
+- No hay decisión sobre despliegue; AWS Amplify está en preparación.
 - La arquitectura actual del artefacto es un monolito HTML/CSS/JavaScript dependiente de Claude.
 
 ## Próximas decisiones
 
-- ADR-003: autenticación, autorización y propietario de proyectos.
 - ADR-005: despliegue, configuración y gestión de secretos.
 - ADR-006: decidir conexiones de proveedores por usuario y almacén de secretos tras revisar el borrador.
 

@@ -1,47 +1,9 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
 import { FAKE_ANTHROPIC_URL } from "./environment";
+import { lowContrast } from "./helpers";
 
 /** NEXO-UI-012: contraste WCAG AA del texto visible y foco visible, en los dos temas. */
-
-/** Texto visible cuyo contraste con su fondo no llega al mínimo AA. */
-async function lowContrast(page: Page): Promise<string[]> {
-  return page.evaluate(() => {
-    const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = 1;
-    const context = canvas.getContext("2d", { willReadFrequently: true })!;
-    // El lienzo entiende cualquier formato de color y compone las transparencias.
-    const paint = (color: string) => { context.fillStyle = color; context.fillRect(0, 0, 1, 1); };
-    const pixel = () => [...context.getImageData(0, 0, 1, 1).data.slice(0, 3)];
-    const luminance = (rgb: number[]) => {
-      const [r, g, b] = rgb.map((value) => { const c = value / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
-      return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
-    };
-    const failures: string[] = [];
-    for (const element of document.querySelectorAll<HTMLElement>("body *")) {
-      const field = element instanceof HTMLTextAreaElement || element instanceof HTMLInputElement;
-      const text = field ? element.value : [...element.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE).map((node) => node.textContent).join("").trim();
-      if (!text || element.closest("[disabled], [aria-hidden=true], option, script, style, nextjs-portal")) continue;
-      const box = element.getBoundingClientRect();
-      if (box.width <= 1 || box.height <= 1 || !element.checkVisibility()) continue;
-      const style = getComputedStyle(element);
-      // Lo que se pinta detrás: también un hermano, como el indicador del módulo activo.
-      const painted = document.elementsFromPoint(box.x + box.width / 2, box.y + box.height / 2);
-      const chain: Element[] = painted.includes(element) ? painted.slice(painted.indexOf(element)).reverse() : [];
-      if (!chain.length) for (let node: Element | null = element; node; node = node.parentElement) chain.unshift(node);
-      paint("#fff");
-      for (const node of chain) paint(getComputedStyle(node).backgroundColor);
-      const background = pixel();
-      paint(style.color);
-      const [light, dark] = [luminance(pixel()), luminance(background)].sort((a, b) => b - a);
-      const ratio = (light! + 0.05) / (dark! + 0.05);
-      const size = parseFloat(style.fontSize);
-      const large = size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700);
-      if (ratio < (large ? 3 : 4.5)) failures.push(`${ratio.toFixed(2)} «${text.slice(0, 40)}»`);
-    }
-    return failures;
-  });
-}
 
 for (const theme of ["light", "dark"] as const) {
   test(`NEXO-UI-012: contraste y foco en el tema ${theme}`, async ({ page, request }) => {

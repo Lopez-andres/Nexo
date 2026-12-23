@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { getCurrentOwnerProvider, getPromptProjectService } from "@/infrastructure/composition";
 
+import { requirePageAccess } from "../page-access";
 import { groupByDay, type HistoryGroup } from "./history-groups";
 import { PromptStart } from "./prompt-start";
 
@@ -23,5 +24,6 @@ async function loadHistory(): Promise<HistoryGroup[]> {
 
 /** Entrada de Prompts (NEXO-UI-002 y 017). */
 export default async function PromptsPage() {
+  await requirePageAccess("/prompts");
   return <PromptStart history={await loadHistory()} />;
 }

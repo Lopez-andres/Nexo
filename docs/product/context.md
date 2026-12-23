@@ -34,7 +34,7 @@ Conservar y convertir en una aplicación independiente los flujos validados del 
 - Balance financiero: excluido por decisión de Andrés, aunque aparece en la versión HTML activa.
 - Repaso activo: existió en versiones anteriores; su recuperación queda pendiente de decisión.
 
-- La aplicación todavía no tiene autenticación ni autorización por propietario; usa un usuario local provisional y no debe exponerse públicamente.
+- Inicio de sesión con Google y prompts separados por cuenta (SPEC-AUTH-001): construido y probado con Google simulado; falta una entrada real. El modo local sigue sin cuenta y no debe exponerse públicamente.
 - La integración Anthropic tiene pruebas HTTP simuladas y persistencia verificada; el Claude Code local se probó con una muestra real y la API con clave todavía no. Falta la aceptación visual.
 - La mejora de prompts se aplica al texto vigente y se puede deshacer; no guarda versiones (ADR-008).
 

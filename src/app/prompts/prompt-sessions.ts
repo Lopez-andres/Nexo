@@ -1,6 +1,7 @@
 import type { PromptProposal } from "@/domain/prompt-improvement";
 
 import { callAi } from "../_components/ai-call";
+import { onBeforeSignOut } from "../_components/before-sign-out";
 import { trackAiCall } from "../_components/activity";
 import type { SoundName } from "../_components/sounds";
 import { saveTextAction } from "./actions";
@@ -76,6 +77,10 @@ export function takeReload(): boolean {
 /** Al ocultar la página se guarda lo pendiente; al cerrarla con algo a medias, el navegador avisa. */
 function watchPage(): void {
   const flushAll = () => { for (const session of sessions.values()) if (session.hasUnsavedText()) void session.flush(); };
+  onBeforeSignOut(async () => {
+    const saved = await Promise.all([...sessions.values()].map((session) => (session.hasUnsavedText() ? session.flush() : true)));
+    return saved.every(Boolean);
+  });
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flushAll(); });
   window.addEventListener("pagehide", flushAll);
   window.addEventListener("beforeunload", (event) => {

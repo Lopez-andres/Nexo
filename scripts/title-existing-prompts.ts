@@ -16,11 +16,11 @@ import { PromptTitleService, type TitleProposal } from "@/application/prompt-tit
 export async function main([action, file]: string[]): Promise<void> {
   if ((action !== "propose" && action !== "apply") || !file) throw new Error("Uso: propose <archivo.json> | apply <archivo.json>");
   loadEnvFile(".env");
-  const { getCurrentOwnerProvider, getPromptTitleService } = await import("@/infrastructure/composition");
+  const { getLocalOwnerProvider, getPromptTitleService } = await import("@/infrastructure/composition");
   const service: PromptTitleService = getPromptTitleService();
 
   if (action === "propose") {
-    const proposals = await service.propose(await getCurrentOwnerProvider().getCurrentOwnerId());
+    const proposals = await service.propose(await getLocalOwnerProvider().getCurrentOwnerId());
     await writeFile(file, JSON.stringify(proposals, null, 2), { mode: 0o600 });
     for (const { current, proposed } of proposals) console.log(`${current}\n  → ${proposed ?? "(se conserva)"}`);
     return;

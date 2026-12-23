@@ -1,7 +1,9 @@
 import type { PromptProjectService } from "@/application/prompt-project-service";
-import { PromptProjectNotFoundError, PromptTextConflictError, ValidationError } from "@/domain/errors";
+import { PromptProjectNotFoundError, PromptTextConflictError, UnauthenticatedError, ValidationError } from "@/domain/errors";
 import type { CurrentOwnerProvider } from "@/domain/ports/current-owner";
 import { MAX_PROMPT_TEXT_LENGTH, type PromptTextSource } from "@/domain/prompt-text";
+
+import { SESSION_EXPIRED_MESSAGE } from "../_components/session-expired";
 
 /**
  * Lógica de las acciones del creador de prompts, independiente de Next.js
@@ -40,6 +42,7 @@ function toFailure(error: unknown, operation: string, emptyMessage: string): Act
     return { ok: false, kind: "validation", message: error.message.includes("máximo") ? TOO_LONG_MESSAGE : emptyMessage };
   }
   if (error instanceof PromptProjectNotFoundError) return { ok: false, kind: "not_found", message: NOT_FOUND_MESSAGE };
+  if (error instanceof UnauthenticatedError) return { ok: false, kind: "failure", message: SESSION_EXPIRED_MESSAGE };
   // Solo el tipo de error: los mensajes de los drivers pueden contener datos de conexión.
   const kind = error instanceof Error ? error.name : "unknown";
   console.error(`[prompts] ${operation} falló (${kind}).`);

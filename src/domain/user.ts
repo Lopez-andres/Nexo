@@ -2,15 +2,14 @@ import { ValidationError } from "./errors";
 
 export type UserId = string;
 
-/** Usuario propietario de proyectos. La autenticación queda fuera de este alcance. */
+/** Usuario propietario de prompts. */
 export interface User {
   readonly id: UserId;
   readonly email: string;
   readonly createdAt: Date;
 }
 
-// Validación estructural mínima; la verificación real del correo pertenece a
-// la futura especificación de autenticación.
+// Validación estructural mínima; que el correo es de la persona lo asegura Google (ADR-003).
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** Normaliza el correo (recorta y pasa a minúsculas) y valida su forma básica. */

@@ -59,7 +59,7 @@ export class PromptAnalysisService {
     return { analysis, title: title ?? project.name };
   }
 
-  getLatestAnalysis(projectId: PromptProjectId): Promise<PromptAnalysis | null> {
-    return this.analyses.findLatestByProject(projectId);
+  async getLatestAnalysis(projectId: PromptProjectId): Promise<PromptAnalysis | null> {
+    return await this.projects.findProjectById(projectId) ? this.analyses.findLatestByProject(projectId) : null;
   }
 }

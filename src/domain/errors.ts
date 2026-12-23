@@ -31,3 +31,8 @@ export class PromptProjectNotFoundError extends DomainError {
     super("prompt_project_not_found", `No existe el proyecto de prompt "${projectId}".`);
   }
 }
+
+/** No hay una sesión válida: hace falta iniciar sesión para continuar (SPEC-AUTH-001). */
+export class UnauthenticatedError extends DomainError {
+  constructor() { super("unauthenticated", "Hace falta iniciar sesión."); }
+}
