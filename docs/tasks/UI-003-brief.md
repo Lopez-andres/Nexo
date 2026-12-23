@@ -1,6 +1,6 @@
 # Plan técnico y tareas: SPEC-UI-002, SPEC-PROMPT-006 y SPEC-SKILL-002
 
-**Estado:** aprobado (Andrés, 2026-12-22); en construcción. Construye Claude.
+**Estado:** aprobado (Andrés, 2026-12-22); T1 a T12 construidas; falta la muestra con IA real. Evidencia: `docs/audit/guided-skills-and-final-prompt-validation.md`. Construye Claude.
 **Rama:** `feat/guided-skills-and-final-prompt`, desde `feat/single-screen-studio`.
 
 ## Decisiones de implementación

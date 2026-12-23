@@ -121,13 +121,13 @@ Una sección `complete` también puede omitirse.
 | NEXO-PROMPT-304 | el usuario marca `answered` sin opción ni texto | intenta guardar la decisión | la decisión se rechaza con un mensaje accionable y el estado sigue siendo `pending` |
 | NEXO-PROMPT-305 | el usuario toma una decisión | recarga la pantalla | la decisión sigue visible tal como la dejó |
 | NEXO-PROMPT-306 | queda al menos una sección `pending` | observa la pantalla | `Generar borrador` está deshabilitado y se indica cuántas secciones faltan por decidir |
-| NEXO-PROMPT-307 | ninguna sección está `pending` y hay al menos una incluida | solicita generar | ve una vista previa del Markdown antes de guardar |
-| NEXO-PROMPT-308 | el usuario confirma la vista previa | se guarda | se crea una versión nueva activa con el Markdown mostrado y la versión anterior queda intacta |
+| NEXO-PROMPT-307 *(reemplazado por NEXO-PROMPT-603)* | ninguna sección está `pending` y hay al menos una incluida | solicita generar | ve una vista previa del Markdown antes de guardar |
+| NEXO-PROMPT-308 *(reemplazado por NEXO-PROMPT-603)* | el usuario confirma la vista previa | se guarda | se crea una versión nueva activa con el Markdown mostrado y la versión anterior queda intacta |
 | NEXO-PROMPT-309 | una sección está `omitted` | se genera el borrador | no aparece ni su encabezado ni contenido inventado |
 | NEXO-PROMPT-310 | hay opciones elegidas y una respuesta personalizada | se genera el borrador | el contenido de la sección contiene exactamente esas opciones, en el orden del análisis, más la respuesta personalizada al final, sin texto añadido |
 | NEXO-PROMPT-311 | las mismas decisiones | se genera dos veces | el Markdown resultante es idéntico |
 | NEXO-PROMPT-312 | todas las secciones están `omitted` | intenta generar | la acción está bloqueada con un mensaje que explica el motivo |
-| NEXO-PROMPT-313 | la versión activa es posterior a la versión analizada | abre el proyecto | se indica que el análisis está desactualizado y no se permite generar |
+| NEXO-PROMPT-313 *(reemplazado por NEXO-PROMPT-607)* | la versión activa es posterior a la versión analizada | abre el proyecto | se indica que el análisis está desactualizado y no se permite generar |
 | NEXO-PROMPT-314 | falla la persistencia al guardar una decisión o la versión | ocurre el error | el usuario ve un error recuperable, conserva lo escrito y no se crea una versión parcial |
 | NEXO-PROMPT-315 | el usuario hace doble clic en `Generar borrador` | se procesa | se crea una sola versión |
 | NEXO-PROMPT-317 | el usuario escribe más de 4.000 caracteres en una sección | intenta guardar la decisión | se bloquea, se indica el exceso y el texto se conserva |

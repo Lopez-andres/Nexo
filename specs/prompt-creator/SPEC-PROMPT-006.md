@@ -1,6 +1,6 @@
 # SPEC-PROMPT-006: Un solo texto por prompt, título con sentido y mejores técnicas
 
-**Estado:** aprobada (Andrés, 2026-12-22); en construcción
+**Estado:** aprobada (Andrés, 2026-12-22), implementada y verificada con proveedor simulado; pendiente la muestra con IA real y la aceptación de Andrés. Evidencia: `docs/audit/guided-skills-and-final-prompt-validation.md`
 **Prioridad:** alta
 **Versión:** 1.0
 **Última actualización:** 2026-12-22

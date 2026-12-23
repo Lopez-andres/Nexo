@@ -7,21 +7,18 @@ de Claude. Las funcionalidades se construyen a partir de especificaciones aproba
 
 ## Estado
 
-- Fundación ejecutable ([SPEC-FOUNDATION-001](specs/foundation/SPEC.md)): aplicación web,
-  configuración de entorno, contratos de dominio y persistencia con PostgreSQL.
-- Espacio de trabajo del creador de prompts
-  ([SPEC-PROMPT-002](specs/prompt-creator/SPEC-PROMPT-002.md)): crear un proyecto, editarlo y
-  guardar cada cambio como una versión nueva.
-- Análisis estructurado ([SPEC-AI-001](specs/ai/SPEC-AI-001.md)): adaptador Anthropic con pruebas
-  HTTP simuladas; la validación final con API key real y la revisión visual completa siguen pendientes.
-- Borrador guiado ([SPEC-PROMPT-003](specs/prompt-creator/SPEC-PROMPT-003.md)): decisiones
-  persistidas y generación determinista de versiones.
-- Copiar y descargar ([SPEC-PROMPT-004](specs/prompt-creator/SPEC-PROMPT-004.md)): implementado y aceptado técnicamente en la revisión de NEXT-001.
-- Diagnóstico, técnicas, variantes y ajuste libre
-  ([SPEC-PROMPT-005](specs/prompt-creator/SPEC-PROMPT-005.md)): implementados con el proveedor Anthropic configurado; solo se guarda una versión tras confirmación explícita. La aceptación con proveedor real y revisión técnica de Claude están pendientes.
+- **Prompts** ([SPEC-PROMPT-006](specs/prompt-creator/SPEC-PROMPT-006.md)): la IA analiza tu prompt, pregunta
+  lo que falta con opciones y lo escribe. Cada prompt tiene un solo texto, que se guarda solo. Se conservan
+  los últimos 10.
+- **Skills** ([SPEC-SKILL-001](specs/skills-creator/SPEC.md) y [002](specs/skills-creator/SPEC-SKILL-002.md)):
+  opciones para cada parte y un `SKILL.md` con las prácticas de Claude Code, Codex, Google Antigravity u otra
+  herramienta. No se guarda: se descarga.
+- **Interfaz** ([SPEC-UI-001](specs/ui/SPEC-UI-001.md) y [002](specs/ui/SPEC-UI-002.md)): todo en una pantalla,
+  con sonidos y carga que se pueden silenciar o reducir.
+- **IA** ([SPEC-AI-001](specs/ai/SPEC-AI-001.md)): API de Anthropic o, solo para uso personal en tu equipo, el
+  Claude Code que ya tengas instalado ([ADR-007](docs/architecture/ADR-007-claude-code-local-provider.md)).
 
-Todavía no hay autenticación, conexiones de proveedor por usuario ni módulo de Skills.
-La evaluación y comparación de versiones siguen descritas en [`SPEC-EVAL-001`](specs/evaluation/SPEC-EVAL-001.md). Informes fue retirado del producto y
+Todavía no hay autenticación ni conexiones de proveedor por usuario. Informes fue retirado del producto y
 `SPEC-REPORT-001` está `superseded`.
 
 Base técnica según [ADR-002](docs/architecture/ADR-002-initial-stack.md): TypeScript, Next.js,
@@ -54,9 +51,11 @@ Las variables se documentan en [`.env.example`](.env.example).
 |---|---|---|
 | `DATABASE_URL` | Base de datos de desarrollo o producción. | Para persistencia y migraciones. La aplicación inicia sin ella. |
 | `TEST_DATABASE_URL` | Base exclusiva de pruebas de integración. Su nombre debe terminar en `_test` porque las pruebas borran su contenido. | Solo para `npm run test:integration`. |
-| `ANTHROPIC_API_KEY` | Credencial de Anthropic API para analizar y mejorar prompts. Solo servidor. | Para acciones de IA. |
-| `ANTHROPIC_MODEL` | Identificador del modelo que usará el adaptador. Solo servidor. | Para acciones de IA. |
+| `ANTHROPIC_API_KEY` | Credencial de Anthropic API. Solo servidor. | Para la IA, salvo con `AI_PROVIDER=claude-code`. |
+| `ANTHROPIC_MODEL` | Identificador del modelo que usará el adaptador. Solo servidor. | Igual que la anterior. |
 | `ANTHROPIC_BASE_URL` | URL opcional para un proxy o servidor de pruebas. | No. |
+| `AI_PROVIDER` | `claude-code` usa el Claude Code instalado en tu equipo, con tu propia cuenta y sin API key. Solo uso personal. | No. |
+| `CLAUDE_CODE_BIN`, `CLAUDE_CODE_MODEL` | Ruta del ejecutable y modelo de Claude Code. | No. |
 
 Reglas:
 
@@ -64,8 +63,9 @@ Reglas:
   variable definir. El mensaje nunca incluye el valor.
 - No hay valores por defecto que simulen credenciales. El repositorio no contiene claves de
   proveedores de IA.
-- La sesión de Claude Code y Claude Pro no sustituyen una API key de Anthropic. La key se lee
-  únicamente en el servidor y nunca se envía al navegador.
+- La API key se lee únicamente en el servidor y nunca se envía al navegador.
+- Una cuenta de Claude Pro o Max no es una API key. Solo sirve con `AI_PROVIDER=claude-code`, en tu
+  equipo y para ti: para atender a otras personas hace falta una API key ([ADR-007](docs/architecture/ADR-007-claude-code-local-provider.md)).
 
 ### Base de datos local con Docker
 
@@ -94,13 +94,13 @@ La aplicación también inicia sin base de datos. En ese caso la salud lo indica
 
 | Ruta | Qué hace |
 |---|---|
-| `/` | Entrada: explica el primer paso y enlaza a la creación. |
-| `/prompts/new` | Crea un proyecto con nombre y prompt base. Guarda el proyecto y su versión `v1`. |
-| `/prompts/<id>` | Espacio de trabajo: texto base, versión activa e historial. Guardar crea una versión nueva. También permite analizar la versión activa con Anthropic cuando la configuración está completa; el resultado se guarda asociado a esa versión. |
+| `/prompts` | Entrada: prompt base e historial por fecha con los últimos 10. `/` lleva aquí. |
+| `/prompts/<id>` | Estudio de un prompt: preguntas a la izquierda y su texto, que se guarda solo, a la derecha. |
+| `/skills` | Creador de skills. No usa la base de datos. |
 
-Estas rutas necesitan la base de datos. Sin autenticación todavía, todos los proyectos
+Las rutas de prompts necesitan la base de datos. Sin autenticación todavía, todos los prompts
 pertenecen a un único usuario de espacio local (`espacio-local@nexo.invalid`) que se crea
-solo, y cualquiera que conozca la dirección de un proyecto puede abrirlo. **No expongas la
+solo, y cualquiera que conozca la dirección de un prompt puede abrirlo. **No expongas la
 aplicación a otras personas hasta que exista autenticación.**
 
 ### Comprobación de salud
@@ -123,19 +123,21 @@ curl http://localhost:3000/api/health
 | Comando | Qué verifica | Necesita base de datos |
 |---|---|---|
 | `npm run typecheck` | Comprobación estática de TypeScript. | No |
-| `npm test` | Pruebas unitarias: dominio, servicio de proyectos, acciones del creador (validación, versionado y fallos de persistencia), contrato del repositorio en memoria, configuración, salud y separación de capas. | No |
-| `npm run test:integration` | Repositorio PostgreSQL (mismo contrato), creación, versionado y recuperación del espacio de trabajo, concurrencia, migraciones y salud con base real. | Sí (`TEST_DATABASE_URL`) |
+| `npm test` | Pruebas unitarias: dominio, casos de uso, sesiones de prompts y skills, acciones del servidor, contrato del repositorio en memoria, configuración, salud y separación de capas. | No |
+| `npm run test:integration` | Repositorio PostgreSQL (mismo contrato), límite de 10 prompts, muchas peticiones a la vez, migraciones y salud con base real. | Sí (`TEST_DATABASE_URL`) |
 | `npm run test:all` | Las dos suites anteriores. | Sí |
+| `npm run test:e2e` | Recorridos en Chrome contra la versión compilada, con un proveedor de IA simulado. Incluye unas semillas Monkey. | Sí |
+| `npm run test:monkey` | Uso al azar más largo: `MONKEY_SEED=42 MONKEY_ACTIONS=1000 npm run test:monkey`. | Sí |
 | `npm run build` | Compilación de producción de Next.js. | No |
 
 ### Análisis con IA
 
-El botón `Analizar prompt` usa Anthropic API mediante un adaptador interno y solicita una salida
-estructurada con las siete secciones de Nexo. Sin `ANTHROPIC_API_KEY` o `ANTHROPIC_MODEL`, la
-aplicación sigue funcionando y muestra un error accionable sin modificar el proyecto.
+Prompts y Skills usan el proveedor configurado mediante un adaptador interno y piden una salida
+estructurada. Sin proveedor, la aplicación sigue funcionando y muestra un error que explica qué falta,
+sin perder lo escrito.
 
-Para probarlo localmente, define ambas variables en `.env` del servidor y reinicia `npm run dev`.
-No uses la sesión de Claude Code ni una suscripción Claude Pro como si fueran una API key.
+Para probarlo localmente, define en `.env` la API key y el modelo, o `AI_PROVIDER="claude-code"`, y
+reinicia `npm run dev`. Las pruebas usan siempre un proveedor simulado.
 
 Antes de cada ejecución, `npm run test:integration` **borra el esquema de la base de pruebas
 y aplica todas las migraciones desde cero**. Así se comprueba que las migraciones son
@@ -163,12 +165,12 @@ revisa el SQL generado, ejecuta `npm run test:integration` y versiona la carpeta
 src/
   domain/            Entidades, reglas y puertos. Sin dependencias externas.
     ports/           Contratos de persistencia y del proveedor de IA.
-  application/       Casos de uso (PromptProjectService).
+  application/       Casos de uso de prompts y skills.
   infrastructure/    Adaptadores: Prisma/PostgreSQL y repositorio en memoria.
     composition.ts   Único punto donde la aplicación conecta casos de uso con Prisma.
   config/            Lectura y validación de variables de entorno.
   health/            Lógica de la comprobación de salud.
-  app/               Next.js: entrada, creador de prompts (/prompts) y /api/health.
+  app/               Next.js: prompts, skills y /api/health.
                      No importa Prisma: usa los casos de uso mediante composition.ts.
 prisma/              Esquema y migraciones.
 tests/               Pruebas unitarias, de integración y contratos compartidos.

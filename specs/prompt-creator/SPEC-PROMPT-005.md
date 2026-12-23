@@ -73,7 +73,7 @@ El workspace permite estructurar un prompt, pero aún no ofrece diagnóstico asi
 | NEXO-PROMPT-504 | el usuario solicita variantes | termina la generación | ve de dos a cinco variantes completas con enfoque |
 | NEXO-PROMPT-505 | hay variantes disponibles | el usuario elige una | ve su vista previa sin guardado automático |
 | NEXO-PROMPT-506 | el usuario escribe un ajuste libre | termina la generación | ve una propuesta revisable que atiende la instrucción |
-| NEXO-PROMPT-507 | existe una propuesta y su origen sigue activo | el usuario la confirma | se crea exactamente una versión guiada; la anterior permanece intacta |
+| NEXO-PROMPT-507 *(reemplazado por NEXO-PROMPT-603)* | existe una propuesta y su origen sigue activo | el usuario la confirma | se crea exactamente una versión guiada; la anterior permanece intacta |
 | NEXO-PROMPT-508 | existe cualquier resultado temporal | el usuario lo descarta o abandona | no cambia el proyecto ni el historial y el resultado no se persiste |
 | NEXO-PROMPT-509 | el proveedor falla o devuelve un contrato inválido | termina la acción | se informa un error recuperable; no hay versión nueva y el texto del usuario sigue disponible |
 | NEXO-PROMPT-510 | cambió la versión activa desde la solicitud | el usuario confirma | se rechaza el guardado obsoleto y se explica cómo revisar la versión actual |

@@ -7,6 +7,7 @@
 
 ## Relación con otras especificaciones
 
+- **Hay que replantearla antes de aprobarla:** desde `SPEC-PROMPT-006` cada prompt tiene un solo texto y ya no hay versiones que comparar.
 - Sigue D-PR-005: casos de prueba guardados para comparar versiones.
 - Se apoya en proyectos/versiones de `SPEC-PROMPT-002`.
 - Ejecuta una versión guardada sin modificarla; las mejoras pertenecen a `SPEC-PROMPT-005`.

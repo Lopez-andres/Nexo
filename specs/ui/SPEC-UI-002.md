@@ -1,6 +1,6 @@
 # SPEC-UI-002: Texto vivo, historial claro y una interfaz que acompaña
 
-**Estado:** aprobada (Andrés, 2026-12-22); en construcción
+**Estado:** aprobada (Andrés, 2026-12-22), implementada y verificada con proveedor simulado; pendiente aceptación visual de Andrés. Evidencia: `docs/audit/guided-skills-and-final-prompt-validation.md`
 **Prioridad:** alta
 **Versión:** 1.0
 **Última actualización:** 2026-12-22

@@ -7,6 +7,7 @@
 
 ## Relación con otras especificaciones
 
+- `SPEC-SKILL-002` la amplía y cambia tres puntos: la IA puede agregar lo que se desprende de lo elegido (se marca y se puede deshacer), los activadores van a `description` y el destino «Gemini» pasa a «Google Antigravity y Gemini» con otras rutas.
 - Módulo incluido en el alcance inicial de `docs/product/context.md`.
 - Usa proveedor desacoplado y privacidad de `SPEC-AI-001`; conexiones personales dependen de ADR-006.
 - Reutiliza la descarga segura de Markdown de `SPEC-PROMPT-004` cuando sea compatible.
