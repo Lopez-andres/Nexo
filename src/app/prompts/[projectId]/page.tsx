@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { PromptProjectNotFoundError } from "@/domain/errors";
 import { getPromptDraftService, getPromptProjectService } from "@/infrastructure/composition";
 
+import { requirePageAccess } from "../../page-access";
 import { toAnalysisView } from "../analysis-view";
 import { PromptStudio } from "./studio";
 
@@ -20,6 +21,7 @@ export default async function PromptPage({
   readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { projectId } = await params;
+  await requirePageAccess(`/prompts/${projectId}`);
   const { analizar } = await searchParams;
 
   let current;

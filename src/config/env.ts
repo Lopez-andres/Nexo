@@ -169,3 +169,67 @@ export function requireClaudeCodeConfiguration(env: Env = process.env): ClaudeCo
   }
   return { bin, model };
 }
+
+/**
+ * Quién puede usar Nexo (SPEC-AUTH-001). `local`: solo este equipo, sin inicio
+ * de sesión. `google`: cuentas de Google autorizadas.
+ */
+export type AuthMode = "local" | "google";
+
+const AUTH_HINT = "Revisa la sección «Inicio de sesión» del README.";
+
+/** Sin valor no hay acceso: un despliegue mal configurado queda cerrado, no abierto. */
+export function readAuthMode(env: Env = process.env): AuthMode {
+  const value = env.AUTH_MODE?.trim().toLowerCase();
+  if (value === "local" || value === "google") return value;
+  throw new ConfigurationError(
+    "AUTH_MODE",
+    value ? "invalid" : "missing",
+    `La variable AUTH_MODE debe ser «local» (solo este equipo) o «google». ${AUTH_HINT}`,
+  );
+}
+
+/** `localhost`, `*.localhost`, `127.0.0.1` y `[::1]`, con o sin puerto. */
+export function isLoopbackHost(host: string): boolean {
+  return /^(?:(?:[a-z0-9-]+\.)*localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i.test(host);
+}
+
+export interface GoogleAuthConfiguration {
+  readonly clientId: string;
+  readonly clientSecret: string;
+  /** Firma las cookies de sesión. */
+  readonly secret: string;
+  /** Origen público de Nexo, sin barra final. */
+  readonly baseURL: string;
+  /** Correos en minúsculas, o `"any"` para cualquier cuenta de Google. */
+  readonly allowedEmails: ReadonlySet<string> | "any";
+}
+
+const MIN_AUTH_SECRET_LENGTH = 32;
+
+/** Configuración del inicio de sesión. Los errores nombran la variable y nunca su valor. */
+export function requireGoogleAuthConfiguration(env: Env = process.env): GoogleAuthConfiguration {
+  const read = (variable: string) => {
+    const value = env[variable]?.trim();
+    if (!value) throw new ConfigurationError(variable, "missing", `Falta la variable de entorno ${variable}. ${AUTH_HINT}`);
+    return value;
+  };
+  const invalid = (variable: string, reason: string) => new ConfigurationError(variable, "invalid", `La variable ${variable} ${reason} ${AUTH_HINT}`);
+
+  const secret = read("BETTER_AUTH_SECRET");
+  if (secret.length < MIN_AUTH_SECRET_LENGTH) throw invalid("BETTER_AUTH_SECRET", `debe tener al menos ${MIN_AUTH_SECRET_LENGTH} caracteres.`);
+
+  const rawUrl = read("BETTER_AUTH_URL");
+  const url = URL.canParse(rawUrl) ? new URL(rawUrl) : null;
+  // Fuera de este equipo, la cookie de sesión solo puede viajar cifrada.
+  if (!url || !(url.protocol === "https:" || (url.protocol === "http:" && isLoopbackHost(url.host))) || url.pathname !== "/" || url.search) {
+    throw invalid("BETTER_AUTH_URL", "debe ser el origen público de Nexo, con https (http solo en localhost) y sin ruta.");
+  }
+
+  const emails = read("AUTH_ALLOWED_EMAILS").split(",").map((email) => email.trim().toLowerCase()).filter(Boolean);
+  const any = emails.length === 1 && emails[0] === "*";
+  if (!any && (emails.length === 0 || emails.some((email) => !/^[^\s@*]+@[^\s@*]+\.[^\s@*]+$/.test(email)))) {
+    throw invalid("AUTH_ALLOWED_EMAILS", "debe ser una lista de correos separados por comas, o «*» para admitir cualquier cuenta de Google.");
+  }
+  return { clientId: read("GOOGLE_CLIENT_ID"), clientSecret: read("GOOGLE_CLIENT_SECRET"), secret, baseURL: url.origin, allowedEmails: any ? "any" : new Set(emails) };
+}

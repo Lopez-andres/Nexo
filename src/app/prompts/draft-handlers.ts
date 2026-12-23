@@ -1,12 +1,15 @@
 import type { PromptDraftService } from "@/application/prompt-draft-service";
-import { ValidationError } from "@/domain/errors";
+import { UnauthenticatedError, ValidationError } from "@/domain/errors";
 import type { SectionDecision } from "@/domain/prompt-draft";
+
+import { SESSION_EXPIRED_MESSAGE } from "../_components/session-expired";
 
 export type DraftResult<T> = { ok: true; data: T } | { ok: false; message: string };
 async function run<T>(action: () => Promise<T>): Promise<DraftResult<T>> {
   try { return { ok: true, data: await action() }; }
   catch (error) {
     if (error instanceof ValidationError) return { ok: false, message: error.message };
+    if (error instanceof UnauthenticatedError) return { ok: false, message: SESSION_EXPIRED_MESSAGE };
     return { ok: false, message: "No se pudo guardar tu respuesta. Sigue en pantalla; inténtalo de nuevo." };
   }
 }

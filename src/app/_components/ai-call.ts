@@ -13,6 +13,7 @@ export async function callAi<T>(call: AiCall, input: object): Promise<T> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ call, input }),
   });
-  if (!response.ok) throw new Error(`ai_call_${response.status}`);
+  // 401 trae su aviso: la sesión terminó.
+  if (!response.ok && response.status !== 401) throw new Error(`ai_call_${response.status}`);
   return await response.json() as T;
 }

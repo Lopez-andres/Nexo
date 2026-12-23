@@ -2,12 +2,17 @@ import type { PromptAnalysisService } from "@/application/prompt-analysis-servic
 import type { PromptImprovementService } from "@/application/prompt-improvement-service";
 import type { SkillCreatorService } from "@/application/skill-creator-service";
 
+import { UnauthenticatedError } from "@/domain/errors";
+
+import { SESSION_EXPIRED_MESSAGE } from "../../_components/session-expired";
 import { handleAnalyzePrompt } from "../../prompts/analysis-handlers";
 import { handleImprovementAction } from "../../prompts/improvement-handlers";
 import { handleSkillAction } from "../../skills/handlers";
 
 /** Las dependencias se resuelven al usarlas: sin configuración, el fallo es un aviso recuperable. */
 export interface AiRequestDependencies {
+  /** Lanza `UnauthenticatedError` si quien pide no puede usar Nexo. */
+  readonly authorize: () => Promise<unknown>;
   readonly analysis: () => PromptAnalysisService;
   readonly improvement: () => PromptImprovementService;
   readonly skills: () => SkillCreatorService;
@@ -41,6 +46,14 @@ export async function handleAiRequest(request: Request, deps: AiRequestDependenc
   try { body = JSON.parse(text); }
   catch { return reject(400); }
   if (!isObject(body) || !isObject(body.input)) return reject(400);
+
+  // También para skills, que no leen la base: cada llamada cuesta dinero (NEXO-AUTH-006).
+  try { await deps.authorize(); }
+  catch (error) {
+    if (error instanceof UnauthenticatedError) return Response.json({ ok: false, kind: "failure", message: SESSION_EXPIRED_MESSAGE }, { status: 401, headers: { "Cache-Control": "no-store" } });
+    console.error(`[auth] no se pudo comprobar el acceso (${error instanceof Error ? error.name : "unknown"}).`);
+    return reject(503);
+  }
 
   const { input } = body;
   const respond = (result: unknown) => Response.json(result, { headers: { "Cache-Control": "no-store" } });

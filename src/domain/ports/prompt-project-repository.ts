@@ -27,8 +27,8 @@ export interface ProjectWithText {
  * - `listRecentProjects` devuelve solo prompts del propietario indicado, por
  *   última actividad (`updatedAt`) descendente y limitados a `limit`.
  *
- * Pendiente: cuando exista autenticación, las consultas deberán limitarse al
- * propietario del prompt.
+ * Las implementaciones no comprueban de quién es un prompt al buscarlo por su
+ * id: eso lo hace `OwnedPromptProjects`, que envuelve a la que se use.
  */
 export interface PromptProjectRepository {
   createProject(input: NewPromptProject): Promise<ProjectWithText>;

@@ -6,10 +6,8 @@ import type { PrismaClient } from "@/generated/prisma/client";
 export const LOCAL_WORKSPACE_EMAIL = "espacio-local@nexo.invalid";
 
 /**
- * Propietario TEMPORAL: todos los proyectos pertenecen a un único usuario de
- * espacio local, creado al primer uso. No es autenticación ni aísla datos
- * entre personas; existe para cumplir la regla "un proyecto pertenece a un
- * usuario" hasta que se apruebe la especificación de autenticación.
+ * Propietario del modo local (`AUTH_MODE=local`): un único usuario, creado al
+ * primer uso, para quien usa Nexo en su equipo sin iniciar sesión.
  */
 export class LocalWorkspaceOwnerProvider implements CurrentOwnerProvider {
   constructor(private readonly prisma: PrismaClient) {}

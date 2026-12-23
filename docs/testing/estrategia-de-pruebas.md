@@ -1,6 +1,6 @@
 # Estrategia de pruebas de Nexo
 
-**Actualizado:** 2026-12-22
+**Actualizado:** 2026-12-23
 
 ## Capas
 
@@ -50,6 +50,8 @@ Cubre en prompts (`tests/e2e/prompts.spec.ts`): entrada y barra, historial por f
 
 Cubre en skills (`tests/e2e/skills.spec.ts`): enlace desde la barra, opciones por sección, moldeado por herramienta y su fallo, `Deshacer`, prácticas con enlace, rutas, validación de nombre y descripción, descripciones alternativas, archivo descargado idéntico a la hoja y aviso al salir con cambios sin descargar.
 
+Cubre el inicio de sesión (`tests/e2e/login.spec.ts`) con un segundo servidor en `localhost:3201`: entrada, salida, cuentas separadas, sesión terminada y las pantallas a 390, 768, 1280 y 1440 px en los dos temas. Google no se visita; su respuesta se simula en `tests/integration/google-auth.test.ts`.
+
 Cubre contraste y foco (`tests/e2e/contrast.spec.ts`): texto visible con contraste AA en los dos temas.
 
 ## Pruebas Monkey
@@ -98,9 +100,12 @@ docker run --rm --network host -e SONAR_HOST_URL=http://127.0.0.1:9000 -e SONAR_
 
 La configuración está en `sonar-project.properties`.
 
+## Integración continua
+
+`.github/workflows/ci.yml` ejecuta en cada pull request los tipos, las pruebas con cobertura, la compilación, Playwright y la revisión de dependencias. `codeql.yml` añade el análisis de seguridad. Ninguno usa secretos.
+
 ## Pendiente
 
-- **Interfaz sin cubrir:** el borrador guiado (`SPEC-PROMPT-003`), técnicas y variantes completas, accesibilidad automática (axe) y vista móvil.
+- **Interfaz sin cubrir:** el borrador guiado (`SPEC-PROMPT-003`), técnicas y variantes completas, y accesibilidad automática (axe).
 - **Proveedor real:** la aceptación de `SPEC-AI-001` y `SPEC-PROMPT-005` necesita una API key local en `.env`.
-- **CI:** ejecutar typecheck, pruebas, cobertura y build en cada pull request.
 - **Cobertura de interfaz en SonarQube:** los componentes de `src/app` se prueban con Playwright, que no aporta a la cobertura de Vitest; por eso el quality gate de código nuevo puede quedar por debajo del 80 %. Vitest ya los excluye; falta decidir si SonarQube también.

@@ -1,7 +1,7 @@
 import { defineConfig } from "@playwright/test";
 
 import { readTestDatabaseUrlSource } from "./tests/support/test-env";
-import { E2E_ANTHROPIC_ENV, E2E_PORT } from "./tests/e2e/environment";
+import { E2E_ANTHROPIC_ENV, E2E_GOOGLE_AUTH_ENV, E2E_PORT, LOGIN_PORT } from "./tests/e2e/environment";
 
 const testDatabaseUrl = readTestDatabaseUrlSource() ?? "";
 
@@ -30,11 +30,21 @@ export default defineConfig({
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },
-  webServer: {
-    command: `npx next build && npx next start --port ${E2E_PORT} --hostname localhost`,
-    url: `http://localhost:${E2E_PORT}/api/health`,
-    reuseExistingServer: false,
-    timeout: 240_000,
-    env: { DATABASE_URL: testDatabaseUrl, ...E2E_ANTHROPIC_ENV },
-  },
+  webServer: [
+    {
+      command: `npx next build && npx next start --port ${E2E_PORT} --hostname localhost`,
+      url: `http://localhost:${E2E_PORT}/api/health`,
+      reuseExistingServer: false,
+      timeout: 240_000,
+      env: { DATABASE_URL: testDatabaseUrl, ...E2E_ANTHROPIC_ENV, AUTH_MODE: "local" },
+    },
+    {
+      // Playwright los arranca en orden: usa la compilación del primero, ahora con inicio de sesión.
+      command: `npx next start --port ${LOGIN_PORT} --hostname localhost`,
+      url: `http://localhost:${LOGIN_PORT}/api/health`,
+      reuseExistingServer: false,
+      timeout: 60_000,
+      env: { DATABASE_URL: testDatabaseUrl, ...E2E_ANTHROPIC_ENV, ...E2E_GOOGLE_AUTH_ENV },
+    },
+  ],
 });

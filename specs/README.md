@@ -25,5 +25,6 @@ Las especificaciones son el contrato que Codex implementa bajo la dirección té
 - [Creador de Agent Skills: opciones guiadas y moldeado con IA](skills-creator/SPEC-SKILL-002.md) (`implementada`; pendiente aceptación)
 - [Estudio en una sola pantalla](ui/SPEC-UI-001.md) (`implementada`; pendiente aceptación visual)
 - [Texto vivo, historial claro y una interfaz que acompaña](ui/SPEC-UI-002.md) (`implementada`; pendiente aceptación)
+- [Inicio de sesión con Google](auth/SPEC-AUTH-001.md) (construida; pendiente revisión y entrada real)
 - [Creador de informes](reports-creator/SPEC.md) (`superseded`)
 - [Plantilla de especificación](_template.md)
