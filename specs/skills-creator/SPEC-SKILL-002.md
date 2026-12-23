@@ -1,6 +1,6 @@
 # SPEC-SKILL-002: Skills con opciones guiadas y moldeado con IA
 
-**Estado:** aprobada (Andrés, 2026-12-22), implementada y verificada con proveedor simulado; pendiente la muestra con IA real y la aceptación de Andrés. Evidencia: `docs/audit/guided-skills-and-final-prompt-validation.md`
+**Estado:** aprobada (Andrés, 2026-12-22), implementada y verificada con proveedor simulado y con una muestra real; pendiente la aceptación de Andrés. Evidencia: `docs/audit/guided-skills-and-final-prompt-validation.md`
 **Prioridad:** alta
 **Versión:** 1.0
 **Última actualización:** 2026-12-22

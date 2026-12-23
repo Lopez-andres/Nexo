@@ -59,9 +59,34 @@ También se corrigieron fallos de la propia prueba: salir a una página en blanc
 - Una llamada a la IA puso título a los 13. Al hacerlo se descubrió que `scripts/run.mjs` cerraba el cargador antes de tiempo; corregido.
 - El historial muestra 10. Los que sobran se borran solo al crear el próximo prompt.
 
+## Muestra con IA real (2026-12-23)
+
+Con Claude Code local y una base de datos aparte, ya borrada; los prompts de Andrés no se tocaron. Fueron 31 llamadas: 22 de la muestra y 9 para repetir lo corregido y medir respuestas. Revisada a mano por Claude.
+
+| Caso | Técnica aplicada | Resultado |
+|---|---|---|
+| Explicar hilos en Java | Nivel, orden de fácil a difícil y preguntas finales | Cumple |
+| Evaluar una propuesta | Un criterio por punto y supuestos marcados | Cumple; trata «la alcaldía seguro la usará» como algo sin comprobar |
+| Ideas de videos (en inglés) | Cantidad exacta, criterios y misma forma | Cumple; escrito en inglés |
+| Clasificar mensajes | Categorías definidas y ejemplos de la persona | Cumple; añade «revisar» para lo que no encaja y lo cuenta |
+| Elegir un portátil | Comparar con criterios y elegir uno | Cumple; deja `[DATO: país]` y pide verificar precios |
+| Función en TypeScript | Entrada, salida, límites y casos comprobables | Cumple |
+
+- NEXO-PROMPT-611: los seis «Qué cambió» dicen qué técnica se usó.
+- NEXO-PROMPT-612: ningún rol, credencial ni dato inventado; en los seis se omitió el rol y no apareció.
+- Skills para Claude Code, Codex, Gemini y Cursor: cuatro `SKILL.md` válidos, sin las secciones omitidas y con la lista de ajustes. La misma idea para Claude Code y Codex dio dos archivos correctos y parecidos, sin nada propio de otra herramienta.
+- Duración por llamada: de 5 a 13 segundos.
+
+| Encontrado | Corrección |
+|---|---|
+| Pedir «Sube el límite a 500 palabras» en `Ajuste libre` no hacía nada: la IA daba prioridad al límite vigente | El límite vigente no se envía cuando se pide cambiarlo. Repetido con la IA real: solo cambia el número |
+| Un título quedó cortado: «Función TypeScript para validar correos es» | La instrucción pide una frase completa. Repetido: «Función TypeScript para validar correos» |
+| Algunas opciones de «Ejemplos» eran promesas («Pegaré un ejercicio…») y no respondían nada | Ahora cada opción es un ejemplo ya escrito o «Sin ejemplos». Repetido en dos prompts |
+
+La muestra es pequeña: comprueba que el flujo real funciona, no garantiza cada resultado.
+
 ## Pendiente
 
-- Muestra con IA real: seis prompts y cuatro skills, unas 20 llamadas. Sin ella, la calidad de las opciones, las técnicas y el moldeado no está comprobada.
 - Aceptación visual de Andrés.
 - `SPEC-EVAL-001` compara versiones que ya no existen: hay que replantearla.
 - Móvil: el Monkey prueba tamaños pequeños, pero nadie ha revisado el diseño.
