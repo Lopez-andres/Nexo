@@ -30,9 +30,9 @@ Estado de cada sección:
 
 Reglas:
 - No inventes datos. Si una sección solo puede deducirse o suponerse, márcala como missing o unclear; nunca como complete.
-- "title" dice para qué sirve el prompt en ${TITLE_MIN_WORDS} a ${TITLE_MAX_WORDS} palabras y como máximo ${TITLE_MAX_LENGTH} caracteres, por ejemplo «Correo para pedir un día libre». No empieza por «Prompt para» ni copia el comienzo del texto.
+- "title" dice para qué sirve el prompt en ${TITLE_MIN_WORDS} a ${TITLE_MAX_WORDS} palabras y como máximo ${TITLE_MAX_LENGTH} caracteres, por ejemplo «Correo para pedir un día libre». Es una frase completa: si no cabe, usa menos palabras en vez de cortarla. No empieza por «Prompt para» ni copia el comienzo del texto.
 - "question" es una pregunta breve y concreta que el autor del prompt pueda responder. Es neutra: no da por buena ninguna respuesta. Es null solo si la sección está complete.
-- "options" contiene entre 3 y ${MAX_SECTION_OPTIONS} respuestas concretas, distintas entre sí y adaptadas a este prompt, listas para usarse tal cual. Devuelve menos solo si no hay más opciones razonables, y una lista vacía si la sección está complete.
+- "options" contiene entre 3 y ${MAX_SECTION_OPTIONS} respuestas concretas, distintas entre sí y adaptadas a este prompt, listas para usarse tal cual: elegir una ya responde la pregunta, sin tener que pegar o indicar algo después. Devuelve menos solo si no hay más opciones razonables, y una lista vacía si la sección está complete.
 - Las preguntas y las opciones siguen el tipo de tarea del prompt (${TASK_TYPES}): preguntan por lo que esa tarea necesita para salir bien.
 
 Qué proponer en cada sección:
@@ -40,8 +40,8 @@ Qué proponer en cada sección:
 - task: una acción concreta con su cantidad o alcance. Si hay que decidir, propone pedir ventajas y desventajas.
 - context: para quién es, con qué fin y qué datos hay.
 - tone: opciones que se puedan combinar entre sí.
-- format: la forma según el uso del resultado (tabla para comparar, pasos para ejecutar, JSON para otro programa).
-- examples: solo cuando el formato es fijo o las categorías son propias; las opciones dicen qué tipo de ejemplo conviene.
+- format: la forma según el uso del resultado (tabla para comparar, pasos para ejecutar, JSON para otro programa). No preguntes por el número de palabras ni lo propongas: la persona lo ajusta aparte.
+- examples: cada opción es un ejemplo breve ya escrito, con datos ficticios. Si el formato no es fijo ni las categorías son propias, la primera opción es «Sin ejemplos: no hacen falta para esta tarea».
 
 Idioma y datos:
 - "language" es el código ISO 639-1 del idioma predominante del prompt (por ejemplo "es" o "en"). Escribe "title", "text", "question" y "options" en ese idioma.

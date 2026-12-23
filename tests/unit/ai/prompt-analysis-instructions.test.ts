@@ -9,6 +9,12 @@ describe("instrucciones del análisis", () => {
     expect(PROMPT_ANALYSIS_SYSTEM).toMatch(/Devuelve menos solo si no hay más opciones razonables/);
   });
 
+  it("NEXO-PROMPT-610 y 707: cada opción responde por sí sola y nadie pregunta por el número de palabras", () => {
+    expect(PROMPT_ANALYSIS_SYSTEM).toContain("sin tener que pegar o indicar algo después");
+    expect(PROMPT_ANALYSIS_SYSTEM).toContain("Sin ejemplos: no hacen falta para esta tarea");
+    expect(PROMPT_ANALYSIS_SYSTEM).toContain("No preguntes por el número de palabras");
+  });
+
   it("NEXO-PROMPT-610: las preguntas y opciones siguen cada tipo de tarea de la tabla", () => {
     for (const { task } of TASK_TECHNIQUES) expect(PROMPT_ANALYSIS_SYSTEM).toContain(task.toLowerCase());
   });
