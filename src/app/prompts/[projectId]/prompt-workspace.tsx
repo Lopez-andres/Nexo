@@ -1,12 +1,14 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useTransition, type FormEvent } from "react";
+import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
 
 import { saveVersionAction } from "../actions";
 import { AnalysisPanel, type AnalysisView } from "./analysis-panel";
 import { DraftPanel, type DraftPanelView } from "./draft-panel";
+import { ImprovementPanel } from "./improvement-panel";
 import { SAVE_FAILURE_MESSAGE, validateVersionContent } from "../handlers";
+import { createMarkdownDownload, findDataMarkers } from "../export";
 import styles from "../prompts.module.css";
 
 export interface VersionView {
@@ -19,6 +21,7 @@ export interface VersionView {
 
 interface Props {
   readonly projectId: string;
+  readonly projectName: string;
   readonly baseText: string;
   /** Historial en orden ascendente; la última es la versión activa. */
   readonly versions: readonly VersionView[];
@@ -29,7 +32,7 @@ interface Props {
 
 type Notice = { readonly kind: "success" | "error"; readonly text: string } | null;
 
-export function PromptWorkspaceView({ projectId, baseText, versions, analysis, draftWorkspace }: Props) {
+export function PromptWorkspaceView({ projectId, projectName, baseText, versions, analysis, draftWorkspace }: Props) {
   const router = useRouter();
   const active = versions.at(-1) ?? null;
   const activeContent = active?.content ?? baseText;
@@ -38,7 +41,24 @@ export function PromptWorkspaceView({ projectId, baseText, versions, analysis, d
   const [draft, setDraft] = useState(activeContent);
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
+  const [exportNotice, setExportNotice] = useState<Notice>(null);
   const [isPending, startTransition] = useTransition();
+  const [pendingExport, setPendingExport] = useState<"copy" | "download" | null>(null);
+  const [isCopying, setIsCopying] = useState(false);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const editAfterDialogRef = useRef(false);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (pendingExport && dialog && !dialog.open) dialog.showModal();
+    if (!pendingExport && dialog?.open) dialog.close();
+
+    if (!pendingExport && editAfterDialogRef.current) {
+      editAfterDialogRef.current = false;
+      textareaRef.current?.focus();
+    }
+  }, [pendingExport]);
 
   const hasChanges = draft !== activeContent;
 
@@ -75,6 +95,50 @@ export function PromptWorkspaceView({ projectId, baseText, versions, analysis, d
     });
   }
 
+  async function performExport(action: "copy" | "download") {
+    setPendingExport(null);
+    setExportNotice(null);
+
+    if (action === "copy") {
+      setIsCopying(true);
+      try {
+        if (!navigator.clipboard?.writeText) throw new Error("Clipboard API unavailable");
+        await navigator.clipboard.writeText(activeContent);
+        setExportNotice({ kind: "success", text: `Versión activa v${active?.number} copiada.` });
+      } catch {
+        setExportNotice({ kind: "error", text: `No se pudo copiar. Abre v${active?.number} en el historial para seleccionar y copiar manualmente la versión guardada.` });
+      } finally {
+        setIsCopying(false);
+      }
+      return;
+    }
+
+    try {
+      const download = createMarkdownDownload(activeContent, projectName, active?.number ?? 1);
+      const url = URL.createObjectURL(download.blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = download.filename;
+      link.hidden = true;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setExportNotice({ kind: "success", text: `Descarga de la versión activa v${active?.number} iniciada.` });
+    } catch {
+      setExportNotice({ kind: "error", text: "No se pudo iniciar la descarga. Inténtalo de nuevo." });
+    }
+  }
+
+  function requestExport(action: "copy" | "download") {
+    setExportNotice(null);
+    if (findDataMarkers(activeContent).length > 0) {
+      setPendingExport(action);
+      return;
+    }
+    void performExport(action);
+  }
+
   return (
     <div className={styles.workspace}>
       <section className={styles.card} aria-labelledby="base-title">
@@ -104,6 +168,7 @@ export function PromptWorkspaceView({ projectId, baseText, versions, analysis, d
           </label>
           <textarea
             id="version-content"
+            ref={textareaRef}
             rows={12}
             value={draft}
             onChange={(event) => {
@@ -144,6 +209,27 @@ export function PromptWorkspaceView({ projectId, baseText, versions, analysis, d
             </span>
           </div>
         </form>
+
+        {active && (
+          <div className={styles.exportActions} aria-label="Copiar o descargar la versión activa">
+            <p className={styles.hint}>
+              Estas acciones usan v{active.number}, la última versión guardada; los cambios sin guardar no se incluyen.
+            </p>
+            <div className={styles.actions}>
+              <button type="button" className={styles.secondary} onClick={() => requestExport("copy")} disabled={isCopying}>
+                {isCopying ? "Copiando…" : "Copiar versión activa"}
+              </button>
+              <button type="button" className={styles.secondary} onClick={() => requestExport("download")}>
+                Descargar .md
+              </button>
+            </div>
+            {exportNotice && (
+              <p className={exportNotice.kind === "error" ? styles.errorBanner : styles.successBanner} role={exportNotice.kind === "error" ? "alert" : "status"}>
+                {exportNotice.text}
+              </p>
+            )}
+          </div>
+        )}
       </section>
 
       <section className={styles.card} aria-labelledby="history-title">
@@ -186,6 +272,43 @@ export function PromptWorkspaceView({ projectId, baseText, versions, analysis, d
         analysis={analysis}
       />
       <DraftPanel projectId={projectId} workspace={draftWorkspace} />
+      <ImprovementPanel projectId={projectId} activeVersionNumber={active?.number ?? 0} hasUnsavedChanges={hasChanges} />
+
+      <dialog
+        ref={dialogRef}
+        className={styles.exportDialog}
+        aria-labelledby="export-warning-title"
+        aria-describedby="export-warning-description"
+        onCancel={(event) => {
+          event.preventDefault();
+          setPendingExport(null);
+        }}
+        onClose={() => setPendingExport(null)}
+      >
+        <h2 id="export-warning-title">Quedan datos por completar</h2>
+        <p id="export-warning-description">
+          La versión activa contiene {findDataMarkers(activeContent).length} marcador(es) [DATO: …]. Puedes completar el texto y guardarlo como una versión nueva, o continuar con la salida incompleta.
+        </p>
+        <div className={styles.actions}>
+          <button
+            type="button"
+            className={styles.secondary}
+            onClick={() => {
+              editAfterDialogRef.current = true;
+              setPendingExport(null);
+              setExportNotice({ kind: "success", text: "Edita el texto y guárdalo como una versión nueva antes de copiarlo o descargarlo." });
+            }}
+          >
+            Ir a completar
+          </button>
+          <button type="button" className={styles.primary} onClick={() => void performExport(pendingExport ?? "copy")}>
+            {pendingExport === "download" ? "Descargar incompleta" : "Copiar incompleta"}
+          </button>
+          <button type="button" className={styles.secondary} onClick={() => setPendingExport(null)}>
+            Cancelar
+          </button>
+        </div>
+      </dialog>
     </div>
   );
 }

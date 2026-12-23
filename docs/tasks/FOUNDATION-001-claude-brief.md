@@ -6,7 +6,7 @@
 
 Estás trabajando como constructor de Nexo. Codex actúa como líder técnico y arquitecto. Andrés decide cambios de producto y alcance.
 
-Repositorio: `/Users/andy/Desktop/personal/Nexo`
+Repositorio: `<raíz del repositorio>`
 
 ## Especificación aprobada
 

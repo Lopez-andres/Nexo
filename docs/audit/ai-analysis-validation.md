@@ -1,5 +1,32 @@
 # Validación del análisis estructurado de prompts
 
+## Revalidación de NEXT-001 — 2026-12-14
+
+En el checkout de `codex/next-001`, el servidor HTTP simulado y su integración se revisaron. Con PostgreSQL local iniciado mediante Docker Compose, las 50 pruebas de integración pasaron, incluidas las pruebas HTTP simuladas y de persistencia. También pasaron `npm run typecheck`, `npm test` (17 archivos, 233 pruebas) y `npm run build`. Esta revalidación no comprueba una llamada real al proveedor ni completa el recorrido visual en Chrome; esos límites siguen vigentes.
+
+## Ejecución con servidor HTTP simulado — 2026-12-07
+
+El servidor de `tests/support/fake-anthropic-server.ts` usa respuestas prefijadas y no registra cuerpos ni credenciales. La prueba de timeout emplea un cliente SDK con espera corta y sin reintentos; el adaptador de aplicación conserva 60 segundos por intento y los reintentos del SDK. Los resultados simulados no prueban la calidad del proveedor real.
+
+| Criterio | Estado | Evidencia y límites |
+|---|---|---|
+| NEXO-AI-001 | Comprobado con servidor simulado | Pruebas de dependencias de dominio y presentación; el SDK está en infraestructura. |
+| NEXO-AI-002 | Comprobado con servidor simulado | La respuesta HTTP se persistió en PostgreSQL asociada a la versión exacta; falta recorrido visual y llamada real. |
+| NEXO-AI-003 | Por verificar con API real | El validador acepta siete secciones del fixture; falta mostrar la respuesta simulada en Chrome y verificar la real. |
+| NEXO-AI-004 | Por verificar con API real | Las preguntas y opciones proceden del fixture; falta verificar una respuesta real. |
+| NEXO-AI-005 | Por verificar con API real | Un fixture prefijado no demuestra que el proveedor real evite inventar información. |
+| NEXO-AI-006 | Comprobado con servidor simulado | JSON inválido y esquema inválido rechazados por servicio sin persistir; versión conservada. |
+| NEXO-AI-007 | Comprobado con servidor simulado | 401, 429, 500 y timeout normalizados; versión conservada y sin análisis nuevo. |
+| NEXO-AI-008 | Comprobado con servidor simulado | Prueba de instrucciones y contrato descarta petición de cadena de pensamiento. |
+| NEXO-AI-009 | Por verificar con API real | La prueba HTTP recupera el análisis desde PostgreSQL; falta recargarlo en Chrome y con proveedor real. |
+| NEXO-AI-010 | Por verificar con API real | Pruebas de logs del adaptador; falta inspección de los logs durante el recorrido completo en Chrome. |
+
+T5: en `src/`, `tests/` y `docs/` no se encontró una comprobación ejecutable que exija `x-api-key`. La prueba HTTP confirma que el SDK instalado envía `Authorization: Bearer` con la credencial ficticia, sin registrar su valor. La comprobación externa original no fue localizada.
+
+Chrome abrió la ruta local, pero la ventana no expuso el contenido del formulario durante esta ejecución; el servidor respondió HTTP 200. El flujo visual de analizar, persistir y recargar queda pendiente. No se modificó el estado de la especificación.
+
+Verificaciones de esta ejecución: `npm run typecheck` y `npm run build` aprobados; `npm test`, 17 archivos y 233 pruebas aprobados; `npm run test:integration`, 7 archivos y 50 pruebas aprobados; `git diff --check` aprobado.
+
 **Fecha:** 2026-11-14
 **Especificación:** `SPEC-AI-001`
 **Revisor:** Codex

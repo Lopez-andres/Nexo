@@ -1,10 +1,9 @@
 /**
- * Puerto del proveedor de IA (contrato PROVISIONAL).
+ * Puerto del proveedor de IA, independiente del SDK concreto.
  *
- * Representa a cualquier proveedor sin importar su SDK. No hay ninguna
- * implementación en esta fase: el proveedor inicial y el contrato definitivo
- * de análisis se decidirán antes de implementar funciones con IA
- * (ver riesgos de SPEC-FOUNDATION-001).
+ * Las implementaciones concretas viven en infraestructura. Anthropic es el
+ * primer adaptador para las operaciones de mejora de SPEC-PROMPT-005; el
+ * analizador estructurado mantiene su propio puerto especializado.
  */
 
 export const AI_PROVIDER_TYPES = ["anthropic", "openai", "google"] as const;
@@ -15,6 +14,10 @@ export interface AiTextRequest {
   readonly instructions?: string;
   /** Texto de entrada principal. */
   readonly input: string;
+  /** Esquema JSON que la respuesta debe cumplir, si el proveedor admite salida estructurada. */
+  readonly responseSchema?: Readonly<Record<string, unknown>>;
+  /** Tope de tokens de salida estimado por el caso de uso. */
+  readonly maxOutputTokens?: number;
 }
 
 export interface AiTextResult {
@@ -42,5 +45,13 @@ export class AiProviderError extends Error {
   ) {
     super(message);
     this.name = "AiProviderError";
+  }
+}
+
+/** La respuesta pedida excede el tope de salida; reintentar igual no sirve. */
+export class AiOutputLimitError extends AiProviderError {
+  constructor(providerType: AiProviderType) {
+    super(providerType, false, "La respuesta solicitada supera la longitud máxima de salida.");
+    this.name = "AiOutputLimitError";
   }
 }

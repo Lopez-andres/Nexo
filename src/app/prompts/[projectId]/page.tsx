@@ -84,6 +84,7 @@ export default async function PromptProjectPage({
         <PromptWorkspaceView
           key={workspace.activeVersion?.id ?? "empty"}
           projectId={workspace.project.id}
+          projectName={workspace.project.name}
           baseText={workspace.project.baseText}
           versions={versions}
           analysis={analysis}

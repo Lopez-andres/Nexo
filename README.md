@@ -1,6 +1,6 @@
 # Nexo
 
-Suite web para crear y mejorar prompts, Agent Skills e informes estructurados.
+Suite web para crear, refinar y reutilizar prompts y Agent Skills.
 
 Este repositorio empezó como una reconstrucción documentada del artefacto recuperado
 de Claude. Las funcionalidades se construyen a partir de especificaciones aprobadas.
@@ -12,13 +12,23 @@ de Claude. Las funcionalidades se construyen a partir de especificaciones aproba
 - Espacio de trabajo del creador de prompts
   ([SPEC-PROMPT-002](specs/prompt-creator/SPEC-PROMPT-002.md)): crear un proyecto, editarlo y
   guardar cada cambio como una versión nueva.
-- Análisis estructurado ([SPEC-AI-001](specs/ai/SPEC-AI-001.md)): implementado con adaptador
-  Anthropic y pendiente de validación con una API key real.
+- Análisis estructurado ([SPEC-AI-001](specs/ai/SPEC-AI-001.md)): adaptador Anthropic con pruebas
+  HTTP simuladas; la validación final con API key real y la revisión visual completa siguen pendientes.
+- Borrador guiado ([SPEC-PROMPT-003](specs/prompt-creator/SPEC-PROMPT-003.md)): decisiones
+  persistidas y generación determinista de versiones.
+- Copiar y descargar ([SPEC-PROMPT-004](specs/prompt-creator/SPEC-PROMPT-004.md)): implementado y aceptado técnicamente en la revisión de NEXT-001.
+- Diagnóstico, técnicas, variantes y ajuste libre
+  ([SPEC-PROMPT-005](specs/prompt-creator/SPEC-PROMPT-005.md)): implementados con el proveedor Anthropic configurado; solo se guarda una versión tras confirmación explícita. La aceptación con proveedor real y revisión técnica de Claude están pendientes.
 
-Todavía no hay reescritura, autenticación, conexiones de proveedor por usuario, Skills ni Informes.
+Todavía no hay autenticación, conexiones de proveedor por usuario ni módulo de Skills.
+La evaluación y comparación de versiones siguen descritas en [`SPEC-EVAL-001`](specs/evaluation/SPEC-EVAL-001.md). Informes fue retirado del producto y
+`SPEC-REPORT-001` está `superseded`.
 
 Base técnica según [ADR-002](docs/architecture/ADR-002-initial-stack.md): TypeScript, Next.js,
 PostgreSQL y Prisma.
+
+Las conexiones de proveedor por usuario no están decididas; [ADR-006](docs/architecture/ADR-006-provider-connections-draft.md)
+es solo un borrador de alternativas. La aplicación todavía usa un propietario local sin autenticación.
 
 ## Requisitos
 
@@ -44,8 +54,8 @@ Las variables se documentan en [`.env.example`](.env.example).
 |---|---|---|
 | `DATABASE_URL` | Base de datos de desarrollo o producción. | Para persistencia y migraciones. La aplicación inicia sin ella. |
 | `TEST_DATABASE_URL` | Base exclusiva de pruebas de integración. Su nombre debe terminar en `_test` porque las pruebas borran su contenido. | Solo para `npm run test:integration`. |
-| `ANTHROPIC_API_KEY` | Credencial de Anthropic API para analizar prompts. Solo servidor. | Para `Analizar prompt`. |
-| `ANTHROPIC_MODEL` | Identificador del modelo que usará el adaptador. Solo servidor. | Para `Analizar prompt`. |
+| `ANTHROPIC_API_KEY` | Credencial de Anthropic API para analizar y mejorar prompts. Solo servidor. | Para acciones de IA. |
+| `ANTHROPIC_MODEL` | Identificador del modelo que usará el adaptador. Solo servidor. | Para acciones de IA. |
 | `ANTHROPIC_BASE_URL` | URL opcional para un proxy o servidor de pruebas. | No. |
 
 Reglas:

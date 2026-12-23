@@ -1,9 +1,11 @@
 import { PromptAnalysisService } from "@/application/prompt-analysis-service";
 import { PromptProjectService } from "@/application/prompt-project-service";
 import { PromptDraftService } from "@/application/prompt-draft-service";
+import { PromptImprovementService } from "@/application/prompt-improvement-service";
 import type { CurrentOwnerProvider } from "@/domain/ports/current-owner";
 
 import { createAnthropicPromptAnalyzer } from "./ai/anthropic-prompt-analyzer";
+import { createAnthropicAiProvider } from "./ai/anthropic-ai-provider";
 import { LocalWorkspaceOwnerProvider } from "./persistence/local-workspace-owner";
 import { getPrismaClient } from "./persistence/prisma-client";
 import { PrismaPromptAnalysisRepository } from "./persistence/prisma-prompt-analysis-repository";
@@ -22,6 +24,11 @@ export function getPromptProjectService(): PromptProjectService {
 export function getPromptDraftService(): PromptDraftService {
   const prisma = getPrismaClient();
   return new PromptDraftService(new PrismaPromptProjectRepository(prisma), new PrismaPromptAnalysisRepository(prisma), new PrismaPromptDraftRepository(prisma));
+}
+
+/** Operaciones transitorias de mejora; solo `confirm` escribe una versión. */
+export function getPromptImprovementService(): PromptImprovementService {
+  return new PromptImprovementService(new PrismaPromptProjectRepository(getPrismaClient()), () => createAnthropicAiProvider());
 }
 
 /**

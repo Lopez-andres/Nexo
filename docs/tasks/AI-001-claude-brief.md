@@ -6,7 +6,7 @@
 
 Codex dirige la arquitectura y revisa el resultado. Claude Code construye. Andrés decide cambios de producto y alcance.
 
-Repositorio: `/Users/andy/Desktop/personal/Nexo`
+Repositorio: `<raíz del repositorio>`
 
 ## Especificaciones aprobadas
 

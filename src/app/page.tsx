@@ -60,9 +60,6 @@ export default function HomePage() {
               <strong>Creador de Agent Skills:</strong> convertir prompts validados en capacidades
               reutilizables.
             </li>
-            <li>
-              <strong>Creador de informes:</strong> generar informes estructurados.
-            </li>
           </ul>
         </section>
       </main>

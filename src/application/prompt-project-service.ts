@@ -92,7 +92,10 @@ export class PromptProjectService {
   ): Promise<PromptVersion> {
     const original = await this.repository.findVersion(projectId, fromVersionNumber);
     if (!original) throw new PromptVersionNotFoundError(projectId, fromVersionNumber);
-    return this.addVersion(projectId, newContent, "manual");
+    return this.repository.appendVersionAfter(
+      validateNewPromptVersion({ projectId, content: newContent, source: "manual" }),
+      fromVersionNumber,
+    );
   }
 
   async getVersion(projectId: PromptProjectId, number: number): Promise<PromptVersion> {

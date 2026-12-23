@@ -27,7 +27,6 @@ Nexo parte de una experiencia real de uso prolongado y de aprendizaje en prompt 
 - Creador de prompts.
 - Diagnóstico, refinamiento y variantes.
 - Creador de Agent Skills.
-- Creador de informes.
 - Proyectos, versiones e historial persistente.
 
 ### Evolución prevista
@@ -48,6 +47,10 @@ Nexo parte de una experiencia real de uso prolongado y de aprendizaje en prompt 
 - Entregar por fases, pero sin tomar decisiones de una demo que impidan el objetivo robusto.
 - La robustez incluye seguridad, privacidad, recuperación de datos, pruebas y mantenibilidad.
 
+## Decisión de alcance (2026-12-10)
+
+Andrés retiró el Creador de informes del producto. [SPEC-REPORT-001](../../specs/reports-creator/SPEC.md) queda como `superseded`.
+
 ## Alcance y fases
 
 Las fases son una estrategia de entrega, no límites del producto:
@@ -57,4 +60,4 @@ Las fases son una estrategia de entrega, no límites del producto:
 3. Consolidar el creador de prompts.
 4. Añadir evaluación y trazabilidad de resultados.
 5. Conectar prompts evaluados con skills.
-6. Expandir informes y módulos futuros.
+6. Expandir módulos futuros.

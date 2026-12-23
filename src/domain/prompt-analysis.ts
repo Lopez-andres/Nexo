@@ -156,5 +156,5 @@ export function parsePromptAnalysisResult(value: unknown): PromptAnalysisResult 
     throw new InvalidPromptAnalysisError(`sections debe tener exactamente ${PROMPT_SECTION_KEYS.length} elementos`);
   }
 
-  return { language, sections: value.sections.map(parseSection) };
+  return { language, sections: value.sections.map((section, index) => parseSection(section, index)) };
 }
