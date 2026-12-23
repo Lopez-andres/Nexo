@@ -53,7 +53,7 @@ export function StepTrack<Id extends string>({ label, steps, active, disabled, o
                 disabled={disabled}
               >
                 <span className={styles.stepNumber} aria-hidden="true">{MARKS[step.state] ?? index + 1}</span>
-                <span className={styles.stepLabel}>{step.label}</span>
+                <span>{step.label}</span>
               </button>
             </li>
           );

@@ -57,13 +57,14 @@ describe("Dependencias de la presentación (NEXO-PROMPT-209)", () => {
     }
   });
 
-  it("solo la entrada, el panel de secciones y el creador de skills ofrecen analizar, mediante acciones de servidor", () => {
+  it("solo la entrada y el panel de cada módulo ofrecen analizar, mediante acciones de servidor", () => {
     const offering = files.filter(([, file]) =>
       /<(button|Link|a)\b[^>]*>[^<]*(analiz|mejorar con|generar con)/i.test(readFileSync(file, "utf8")),
     );
     expect(offering.map(([relative]) => relative).sort()).toEqual([
       "src/app/prompts/[projectId]/sections-pane.tsx",
       "src/app/prompts/prompt-start.tsx",
+      "src/app/skills/skill-pane.tsx",
       "src/app/skills/skill-workspace.tsx",
     ]);
     // El panel solo avisa a la sesión del prompt; ella recibe la acción de servidor.
@@ -74,9 +75,13 @@ describe("Dependencias de la presentación (NEXO-PROMPT-209)", () => {
     const start = readFileSync(path.join(APP_DIR, "prompts", "prompt-start.tsx"), "utf8");
     expect(start).toContain('from "./actions"');
     expect(start).not.toContain("analysis-actions");
-    const workspace = readFileSync(path.join(APP_DIR, "skills", "skill-workspace.tsx"), "utf8");
-    expect(workspace).toContain('from "./actions"');
-    expect(workspace).toMatch(/^\s*["']use client["']/);
+    // Igual en skills: las pantallas solo avisan a su sesión.
+    expect(readFileSync(path.join(APP_DIR, "skills", "open-skill-session.ts"), "utf8")).toContain('from "./actions"');
+    for (const name of ["skill-workspace.tsx", "skill-pane.tsx", "skill-sheet.tsx"]) {
+      const source = readFileSync(path.join(APP_DIR, "skills", name), "utf8");
+      expect(source).toMatch(/^\s*["']use client["']/);
+      expect(source).not.toMatch(/actions"/);
+    }
   });
 
   it("la acción de análisis se ejecuta en el servidor", () => {

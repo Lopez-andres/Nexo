@@ -1,12 +1,12 @@
-import type { SkillCreatorService } from "@/application/skill-creator-service";
+import type { SkillCreatorService, SkillDraftInput } from "@/application/skill-creator-service";
 import { ValidationError } from "@/domain/errors";
 import { AiOutputLimitError, AiProviderError } from "@/domain/ports/ai-provider";
 import { SKILL_SECTION_KEYS, type SkillSectionKey } from "@/domain/skill";
-import { InvalidSkillResultError, type SkillAnalysis } from "@/domain/skill-analysis";
-import { isSkillTarget } from "@/domain/skill-targets";
+import { InvalidSkillResultError, type ShapedSkill, type SkillAnalysis } from "@/domain/skill-analysis";
+import { isSkillTarget } from "@/domain/skill-practices";
 
 /**
- * Acciones del creador de skills (SPEC-SKILL-001). Las entradas llegan del
+ * Acciones del creador de skills (SPEC-SKILL-001 y 002). Las entradas llegan del
  * navegador y no son confiables: se validan aquí y en el caso de uso. Los
  * errores se traducen a mensajes que conservan el borrador.
  */
@@ -16,7 +16,7 @@ export type SkillActionResult<T> = { readonly ok: true; readonly data: T } | { r
 export const SKILL_MESSAGES = {
   failure: "No se pudo completar la acción. Tu borrador sigue en pantalla; inténtalo de nuevo.",
   unavailable: "El proveedor de IA no respondió. Tu borrador sigue en pantalla; inténtalo de nuevo en unos minutos.",
-  configuration: "La IA no está configurada en este servidor. Puedes escribir las secciones a mano y exportar igual.",
+  configuration: "La IA no está configurada en este servidor. Puedes completar los pasos a mano y descargar igual.",
   invalid: "El proveedor devolvió un resultado con formato no válido. Tu borrador no cambió; puedes reintentar.",
   tooLong: "La respuesta sería demasiado larga. Acorta la idea o pide menos descripciones; tu borrador sigue en pantalla.",
 } as const;
@@ -25,6 +25,7 @@ export interface SkillActionInput {
   readonly action: unknown;
   readonly idea?: unknown;
   readonly target?: unknown;
+  readonly toolName?: unknown;
   readonly name?: unknown;
   readonly description?: unknown;
   readonly sections?: unknown;
@@ -61,21 +62,16 @@ function readSections(value: unknown): Partial<Record<SkillSectionKey, string>> 
 export async function handleSkillAction(
   service: () => SkillCreatorService,
   input: SkillActionInput,
-): Promise<SkillActionResult<SkillAnalysis | string[]>> {
-  if (typeof input.idea !== "string" || !isSkillTarget(input.target)) return { ok: false, message: SKILL_MESSAGES.failure };
+): Promise<SkillActionResult<SkillAnalysis | ShapedSkill | string[]>> {
+  const { action, idea, target, toolName = "", name, description, count } = input;
+  if (typeof idea !== "string" || !isSkillTarget(target) || typeof toolName !== "string") return { ok: false, message: SKILL_MESSAGES.failure };
   try {
-    if (input.action === "analyze") return { ok: true, data: await service().analyze(input.idea, input.target) };
-    if (input.action === "variants") {
-      const sections = readSections(input.sections);
-      if (sections === null || typeof input.name !== "string" || typeof input.description !== "string" || typeof input.count !== "number") {
-        return { ok: false, message: SKILL_MESSAGES.failure };
-      }
-      const variants = await service().generateDescriptionVariants(
-        { idea: input.idea, target: input.target, name: input.name, description: input.description, sections },
-        input.count,
-      );
-      return { ok: true, data: variants };
-    }
+    if (action === "analyze") return { ok: true, data: await service().analyze(idea, target, toolName) };
+    const sections = readSections(input.sections);
+    if (sections === null || typeof name !== "string" || typeof description !== "string") return { ok: false, message: SKILL_MESSAGES.failure };
+    const draft: SkillDraftInput = { idea, target, toolName, name, description, sections };
+    if (action === "shape") return { ok: true, data: await service().shape(draft) };
+    if (action === "variants" && typeof count === "number") return { ok: true, data: await service().generateDescriptionVariants(draft, count) };
     return { ok: false, message: SKILL_MESSAGES.failure };
   } catch (error) {
     return toFailure(error);

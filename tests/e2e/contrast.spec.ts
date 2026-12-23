@@ -74,10 +74,19 @@ for (const theme of ["light", "dark"] as const) {
     await expect(page.getByRole("region", { name: "Resumen del paso" }).getByText("Aclaré la tarea.")).toBeVisible();
     await check("hoja con el prompt guardado");
 
+    await request.post(`${FAKE_ANTHROPIC_URL}/__control`, { data: {} });
     await page.goto("/skills");
     await check("entrada de skills");
-    await page.getByRole("button", { name: "Escribirla a mano" }).click();
+    await page.getByLabel("Idea de la skill").fill("Una skill ficticia.");
+    await page.getByRole("button", { name: "Analizar idea" }).click();
+    await expect(page.getByRole("heading", { name: "Cuándo usarla", exact: true })).toBeVisible();
     await check("estudio de skills");
+    await page.getByRole("button", { name: /^Paso 7:/ }).click();
+    await page.getByRole("button", { name: "Crear skill" }).click();
+    await expect(page.getByRole("heading", { name: "Tu skill está lista" })).toBeVisible();
+    await page.getByText("Ver qué ajustó la IA").click();
+    await page.getByRole("combobox", { name: "Herramienta" }).selectOption("codex");
+    await check("skill creada, con aviso");
 
     // La comprobación no está vacía: un texto casi invisible se detecta.
     await page.evaluate(() => {

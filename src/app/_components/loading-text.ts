@@ -1,6 +1,6 @@
 /** Textos de las pantallas de carga (SPEC-UI-002, NEXO-UI-024). */
 
-export type LoadingKind = "prompts.analyze" | "prompts.write" | "prompts.adjust" | "skills.analyze" | "skills.shape";
+export type LoadingKind = "prompts.analyze" | "prompts.write" | "prompts.adjust" | "skills.analyze" | "skills.describe" | "skills.shape";
 
 export const PHRASE_SECONDS = 3;
 export const LONG_WAIT_SECONDS = 20;
@@ -26,6 +26,10 @@ export const LOADING_TEXT: Readonly<Record<LoadingKind, { readonly status: strin
   "skills.analyze": {
     status: "Analizando tu idea…",
     phrases: ["Leyendo tu idea de skill", "Buscando qué falta definir", "Preparando opciones para ti"],
+  },
+  "skills.describe": {
+    status: "Proponiendo descripciones…",
+    phrases: ["Leyendo tus respuestas", "Probando otros enfoques", "Cuidando que diga cuándo usarla"],
   },
   "skills.shape": {
     status: "Dando forma a tu skill…",

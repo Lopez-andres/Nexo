@@ -13,7 +13,8 @@ import { PROJECT_ROOT } from "../../support/test-env";
 const SKILL_FILES = [
   "src/domain/skill.ts",
   "src/domain/skill-analysis.ts",
-  "src/domain/skill-targets.ts",
+  "src/domain/skill-answers.ts",
+  "src/domain/skill-practices.ts",
   "src/domain/provider-json.ts",
   "src/application/skill-creator-service.ts",
   ...readdirSync(path.join(PROJECT_ROOT, "src/app/skills")).filter((name) => /\.tsx?$/.test(name)).map((name) => `src/app/skills/${name}`),

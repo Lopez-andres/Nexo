@@ -3,13 +3,15 @@ import { parse } from "yaml";
 
 import { ValidationError } from "@/domain/errors";
 import {
-  SKILL_SECTION_KEYS, emptySkillSections, hasBlockingIssues, serializeSkillMarkdown, validateSkillDescription, validateSkillDraft,
-  validateSkillName, yamlQuoted, type SkillDraft, type SkillSectionKey,
+  SKILL_SECTION_KEYS, hasBlockingIssues, serializeSkillMarkdown, validateSkillDescription, validateSkillDraft,
+  validateSkillName, yamlQuoted, type SkillDraft, type SkillSection, type SkillSectionKey, type SkillSectionStatus,
 } from "@/domain/skill";
-import { skillInstallPaths, isSkillTarget, skillTargetLabel, SKILL_TARGETS } from "@/domain/skill-targets";
+import {
+  COMMON_SKILL_PRACTICES, SKILL_PRACTICES_DATE, SKILL_TARGETS, isSkillTarget, skillInstallPaths, skillInvocation, skillTool, skillToolLabel,
+} from "@/domain/skill-practices";
 
-function draft(overrides: Partial<Omit<SkillDraft, "sections">> = {}, sections: Partial<Record<SkillSectionKey, { text: string; status?: "provided" | "inferred" | "answered" | "omitted" | "missing" }>> = {}): SkillDraft {
-  const base = emptySkillSections();
+function draft(overrides: Partial<Omit<SkillDraft, "sections">> = {}, sections: Partial<Record<SkillSectionKey, { text: string; status?: SkillSectionStatus }>> = {}): SkillDraft {
+  const base = Object.fromEntries(SKILL_SECTION_KEYS.map((key) => [key, { text: "", status: "missing" }])) as Record<SkillSectionKey, SkillSection>;
   for (const [key, value] of Object.entries(sections)) {
     base[key as SkillSectionKey] = { text: value.text, status: value.status ?? "answered" };
   }
@@ -84,10 +86,10 @@ describe("SKILL.md (NEXO-SKILL-003, NEXO-SKILL-004)", () => {
   it("escribe los encabezados en orden fijo y omite secciones omitidas o vacías", () => {
     const markdown = serializeSkillMarkdown(draft({}, {
       constraints: { text: "No inventes cláusulas." },
-      purpose: { text: "Detectar riesgos en contratos.", status: "provided" },
+      purpose: { text: "Detectar riesgos en contratos." },
       examples: { text: "Texto que no debe salir.", status: "omitted" },
       activation: { text: "   \n  " },
-      instructions: { text: "1. Lee el contrato.\n2. Marca cláusulas.", status: "inferred" },
+      instructions: { text: "1. Lee el contrato.\n2. Marca cláusulas." },
     }));
     expect(markdown).toBe([
       "---",
@@ -157,14 +159,45 @@ describe("SKILL.md (NEXO-SKILL-003, NEXO-SKILL-004)", () => {
   });
 });
 
+describe("herramientas y buenas prácticas (NEXO-SKILL-018 y 021)", () => {
+  it("cada herramienta trae su documentación oficial y, salvo «Otra», reglas propias", () => {
+    for (const target of SKILL_TARGETS) {
+      const { docs, practices } = skillTool(target);
+      expect(new URL(docs.url).protocol).toBe("https:");
+      expect(practices.length > 0).toBe(target !== "other");
+    }
+    expect(SKILL_PRACTICES_DATE).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(new Set(COMMON_SKILL_PRACTICES).size).toBe(COMMON_SKILL_PRACTICES.length);
+  });
+
+  it("Claude Code no admite su marca en el nombre; las demás sí", () => {
+    expect(validateSkillName("ayuda-claude", "claude-code")).toContain("claude");
+    expect(validateSkillName("guia-anthropic", "claude-code")).toContain("anthropic");
+    expect(validateSkillName("ayuda-claude", "codex")).toBeNull();
+    expect(hasBlockingIssues(validateSkillDraft(draft({ name: "ayuda-claude" }), "claude-code"))).toBe(true);
+    expect(hasBlockingIssues(validateSkillDraft(draft({ name: "ayuda-claude" }), "gemini"))).toBe(false);
+  });
+
+  it("dice cómo llamar a la skill solo si se sabe", () => {
+    expect(SKILL_TARGETS.map((target) => skillInvocation(target, "pdf"))).toEqual(["/pdf", "$pdf", "/pdf", null]);
+    expect(skillInvocation("codex", "")).toBe("$<nombre>");
+  });
+
+  it("con «Otra» usa el nombre que escribió la persona", () => {
+    expect(skillToolLabel("other", "  Mi agente ")).toBe("Mi agente");
+    expect(skillToolLabel("other", "  ")).toBe("Otra");
+    expect(skillToolLabel("codex", "Mi agente")).toBe("Codex");
+  });
+});
+
 describe("destinos de instalación (NEXO-SKILL-008)", () => {
   it("cada destino tiene etiqueta y rutas de usuario y de proyecto con el nombre", () => {
     expect(SKILL_TARGETS).toEqual(["claude-code", "codex", "gemini", "other"]);
     expect(skillInstallPaths("claude-code", "pdf")).toEqual({ user: ["~/.claude/skills/pdf/SKILL.md"], project: [".claude/skills/pdf/SKILL.md"] });
     expect(skillInstallPaths("codex", "pdf")).toEqual({ user: ["~/.agents/skills/pdf/SKILL.md"], project: [".agents/skills/pdf/SKILL.md"] });
-    expect(skillInstallPaths("gemini", "pdf").user).toEqual(["~/.gemini/skills/pdf/SKILL.md", "~/.agents/skills/pdf/SKILL.md"]);
+    expect(skillInstallPaths("gemini", "pdf")).toEqual({ user: ["~/.gemini/config/skills/pdf/SKILL.md", "~/.agents/skills/pdf/SKILL.md"], project: [".agents/skills/pdf/SKILL.md"] });
     expect(skillInstallPaths("other", "pdf").project).toEqual([".agents/skills/pdf/SKILL.md"]);
-    for (const target of SKILL_TARGETS) expect(skillTargetLabel(target).length).toBeGreaterThan(0);
+    for (const target of SKILL_TARGETS) expect(skillToolLabel(target).length).toBeGreaterThan(0);
   });
 
   it("muestra un marcador mientras no hay nombre y reconoce solo destinos conocidos", () => {

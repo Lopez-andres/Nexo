@@ -8,6 +8,7 @@ import { AnthropicAiProvider } from "@/infrastructure/ai/anthropic-ai-provider";
 import { handleSkillAction, SKILL_MESSAGES } from "@/app/skills/handlers";
 
 import { startFakeAnthropicServer } from "../support/fake-anthropic-server";
+import { validShapedSkillPayload } from "../support/ai-payloads";
 
 /** SPEC-SKILL-001 contra el endpoint de Messages simulado; nunca Anthropic real. */
 describe("creador de skills con Messages HTTP simulado", () => {
@@ -28,15 +29,26 @@ describe("creador de skills con Messages HTTP simulado", () => {
       suggestedDescription: "Revisa contratos.",
     }) + "\n```");
     const analysis = await service().analyze("Revisar contratos ficticios", "codex");
-    expect(analysis.sections.purpose).toEqual({ status: "provided", text: "Detectar riesgos.", question: null });
+    expect(analysis.sections.purpose).toEqual({ status: "provided", text: "Detectar riesgos.", question: null, options: [] });
     expect(analysis.sections.examples.question).toBe("¿Cuál?");
     expect(server.getMetadata().lastRequest).toMatchObject({ hasOutputSchema: true, maxTokens: SKILL_OUTPUT_TOKENS });
   });
 
   it("NEXO-SKILL-007: devuelve como máximo las descripciones pedidas", async () => {
     server.setResponsePayload({ descriptions: ["Una", "Dos", "Tres"] });
-    const input = { idea: "Revisar contratos", target: "gemini" as const, name: "revisar", description: "", sections: {} };
+    const input = { idea: "Revisar contratos", target: "gemini" as const, toolName: "", name: "revisar", description: "", sections: {} };
     expect(await service().generateDescriptionVariants(input, 2)).toEqual(["Una", "Dos"]);
+  });
+
+  it("NEXO-SKILL-015: moldea las respuestas con el esquema pedido", async () => {
+    server.setResponsePayload(validShapedSkillPayload());
+    const input = { idea: "", target: "codex" as const, toolName: "", name: "revisar", description: "Revisa.", sections: { purpose: "Revisar PR", constraints: "No cambiar archivos" } };
+    const { draft, changes } = await service().shape(input);
+    expect(draft.name).toBe("revisar-pull-requests");
+    // Solo quedan las secciones que la persona incluyó.
+    expect(Object.entries(draft.sections).filter(([, section]) => section.text).map(([key]) => key)).toEqual(["purpose", "constraints"]);
+    expect(changes).toHaveLength(3);
+    expect(server.getMetadata().lastRequest).toMatchObject({ hasOutputSchema: true, maxTokens: SKILL_OUTPUT_TOKENS });
   });
 
   it("NEXO-SKILL-010: los fallos del proveedor llegan como mensajes recuperables", async () => {
