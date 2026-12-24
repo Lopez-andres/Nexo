@@ -48,6 +48,11 @@ describe("interpretación de la salida (NEXO-AI-013)", () => {
     expect(interpretClaudeCodeOutput(success(), 0, "")).toEqual({ text: "{\"ok\":true}", structured: { ok: true }, model: "claude-sonnet-5-6" });
   });
 
+  it("registra el modelo que escribió la respuesta, no el auxiliar", () => {
+    const modelUsage = { "claude-haiku-5-5": { outputTokens: 24 }, "claude-sonnet-5-6": { outputTokens: 904 } };
+    expect(interpretClaudeCodeOutput(success({ modelUsage }), 0, "").model).toBe("claude-sonnet-5-6");
+  });
+
   it.each([
     ["sin sesión en stderr", "", 1, "Error: Not logged in. Please run /login", "configuration"],
     ["límite de uso en stderr", "", 1, "Claude usage limit reached", "usage_limit"],

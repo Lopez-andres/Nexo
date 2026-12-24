@@ -110,6 +110,13 @@ interface CliOutput {
 const SIGN_IN_HINT = /not logged in|log ?in|login|authenticat|credential|oauth/i;
 const LIMIT_HINT = /usage limit|rate limit|limit (reached|resets)|out of (extra )?usage/i;
 
+/** El CLI puede usar además un modelo auxiliar: respondió el que más escribió. */
+function mainModel(modelUsage: unknown): string | null {
+  if (!modelUsage || typeof modelUsage !== "object") return null;
+  const written = (usage: unknown) => Number((usage as { outputTokens?: unknown } | null)?.outputTokens) || 0;
+  return Object.entries(modelUsage).sort(([, a], [, b]) => written(b) - written(a))[0]?.[0] ?? null;
+}
+
 /** Traduce la salida JSON del CLI. Exportado para las pruebas. */
 export function interpretClaudeCodeOutput(stdout: string, exitCode: number | null, stderr: string): ClaudeCodeResult {
   let output: CliOutput | null = null;
@@ -159,8 +166,7 @@ export function interpretClaudeCodeOutput(stdout: string, exitCode: number | nul
     throw new ClaudeCodeError("output_limit", CLAUDE_CODE_MESSAGES.outputLimit);
   }
 
-  const usage = output.modelUsage && typeof output.modelUsage === "object" ? Object.keys(output.modelUsage) : [];
-  return { text: resultText, structured: output.structured_output, model: usage[0] ?? null };
+  return { text: resultText, structured: output.structured_output, model: mainModel(output.modelUsage) };
 }
 
 export async function runClaudeCode(request: ClaudeCodeRequest, options: ClaudeCodeOptions): Promise<ClaudeCodeResult> {
