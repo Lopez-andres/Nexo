@@ -36,7 +36,7 @@ Conservar y convertir en una aplicación independiente los flujos validados del 
 
 - Inicio de sesión con Google y prompts separados por cuenta (SPEC-AUTH-001): construido y probado con Google simulado; falta una entrada real. El modo local sigue sin cuenta y no debe exponerse públicamente.
 - Despliegue: AWS Amplify publica `main` en <https://nexo-1dbaxu.amplify.app> con cada cambio. Desde el 2026-12-24 producción está desplegada con su base de datos y acceso solo para correos autorizados; falta probar el inicio de sesión con Google y configurar la IA (aplazado por Andrés).
-- Uso local: en el Mac de Andrés, `Nexo.app` arranca y apaga todo con un clic (LOCAL-APP-001).
+- Uso local: en el Mac de Andrés, `Nexo.app` arranca y apaga todo con un clic (LOCAL-APP-001), con PostgreSQL nativo en vez de Docker (LOCAL-APP-002).
 - Mejoras de calidad aplazadas: [QUALITY-001](../tasks/QUALITY-001-mejoras-pendientes.md).
 - La integración Anthropic tiene pruebas HTTP simuladas y persistencia verificada; el Claude Code local se probó con una muestra real y la API con clave todavía no. Falta la aceptación visual.
 - La mejora de prompts se aplica al texto vigente y se puede deshacer; no guarda versiones (ADR-008).

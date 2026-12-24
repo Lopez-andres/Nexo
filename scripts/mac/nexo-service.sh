@@ -1,10 +1,13 @@
 #!/bin/zsh
 # Arranca y detiene lo que necesita Nexo.app (LOCAL-APP-001).
-# Uso: nexo-service.sh start | stop [pid-del-arranque]
+# Uso: nexo-service.sh start | stop [pid-del-arranque] | db-start | db-stop
+# Base de datos: la nativa si se preparó con setup-postgres.sh (LOCAL-APP-002); si no, Docker.
 set -u
 REPO=${0:A:h:h:h}
 SUPPORT="$HOME/Library/Application Support/Nexo"
 PORT=${NEXO_PORT:-3100}
+PGDATA_DIR="$SUPPORT/postgres"
+PGBIN=/opt/homebrew/opt/postgresql@17/bin
 export PATH="$HOME/.local/bin:$HOME/.docker/bin:/usr/local/bin:/opt/homebrew/bin:$PATH"
 export NEXT_TELEMETRY_DISABLED=1
 mkdir -p "$SUPPORT/respaldos"
@@ -36,10 +39,19 @@ stamp() {
   { git rev-parse HEAD:${^paths}; git diff HEAD -- $paths; git ls-files --others --exclude-standard -- $paths } 2>/dev/null | shasum | cut -d' ' -f1
 }
 
-start() {
-  command -v node >/dev/null || fail "No encontré Node.js."
-  stop_server || fail "El puerto $PORT está ocupado por otro programa."
+native() { [[ -f "$PGDATA_DIR/PG_VERSION" ]]; }
+native_running() { "$PGBIN/pg_ctl" -D "$PGDATA_DIR" status >/dev/null 2>&1; }
 
+start_native() {
+  [[ -x "$PGBIN/pg_ctl" ]] || fail "No encontré PostgreSQL. Instálalo con: brew install postgresql@17"
+  native_running && return
+  say "Encendiendo la base de datos…"
+  # PostgreSQL en macOS no arranca sin una configuración regional definida.
+  LC_ALL=en_US.UTF-8 "$PGBIN/pg_ctl" -D "$PGDATA_DIR" -l "$SUPPORT/postgres.log" -w start >/dev/null || fail "La base de datos no arrancó (ver $SUPPORT/postgres.log)."
+  touch "$SUPPORT/db-iniciada"
+}
+
+start_docker() {
   if ! docker info >/dev/null 2>&1; then
     say "Abriendo Docker…"
     open -ga Docker || fail "No encontré Docker Desktop."
@@ -51,6 +63,26 @@ start() {
   say "Encendiendo la base de datos…"
   [[ -n $(docker compose ps --status running -q db) ]] || touch "$SUPPORT/db-iniciada"
   docker compose up -d --wait db || fail "La base de datos no arrancó."
+}
+
+backup() {
+  local file="$SUPPORT/respaldos/nexo-$(date +%Y%m%d-%H%M%S).sql"
+  if native; then
+    "$PGBIN/pg_dump" -h 127.0.0.1 -p 5433 -U nexo -d nexo > "$file"
+  else
+    docker compose exec -T db pg_dump -U nexo -d nexo > "$file"
+  fi
+}
+
+start() {
+  command -v node >/dev/null || fail "No encontré Node.js."
+  stop_server || fail "El puerto $PORT está ocupado por otro programa."
+
+  if native; then
+    start_native
+  else
+    start_docker
+  fi
 
   if [[ ! -d node_modules || package-lock.json -nt node_modules/.package-lock.json ]]; then
     say "Instalando dependencias…"
@@ -59,7 +91,7 @@ start() {
 
   if ! npm run -s db:status; then
     say "Actualizando la base de datos (primero hago un respaldo)…"
-    docker compose exec -T db pg_dump -U nexo -d nexo > "$SUPPORT/respaldos/nexo-$(date +%Y%m%d-%H%M%S).sql" || fail "No pude respaldar la base de datos; no cambié nada."
+    backup || fail "No pude respaldar la base de datos; no cambié nada."
     npm run -s db:deploy || fail "No pude actualizar la base de datos."
   fi
 
@@ -75,12 +107,20 @@ start() {
   exec node_modules/.bin/next start --hostname localhost --port $PORT
 }
 
+stop_db() {
+  if native; then
+    ! native_running || "$PGBIN/pg_ctl" -D "$PGDATA_DIR" -m fast -w stop >/dev/null
+  else
+    docker compose stop db
+  fi
+}
+
 # Solo apaga lo que Nexo encendió.
 stop() {
   [[ -n ${1:-} ]] && kill_tree $1
   stop_server
   if [[ -f "$SUPPORT/db-iniciada" ]]; then
-    docker compose stop db && rm "$SUPPORT/db-iniciada"
+    stop_db && rm "$SUPPORT/db-iniciada"
   fi
   if [[ -f "$SUPPORT/docker-iniciado" ]]; then
     [[ -z $(docker ps -q) ]] && docker desktop stop
@@ -91,5 +131,8 @@ stop() {
 case ${1:-} in
   start) start ;;
   stop) stop ${2:-} ;;
-  *) print -u2 "Uso: $0 start|stop"; exit 2 ;;
+  # Para desarrollar sin la aplicación (base nativa).
+  db-start) native || fail "Prepara antes la base con scripts/mac/setup-postgres.sh"; start_native; rm -f "$SUPPORT/db-iniciada" ;;
+  db-stop) native && stop_db; rm -f "$SUPPORT/db-iniciada" ;;
+  *) print -u2 "Uso: $0 start|stop|db-start|db-stop"; exit 2 ;;
 esac

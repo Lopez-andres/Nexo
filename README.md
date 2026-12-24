@@ -42,8 +42,17 @@ funciona y explica qué falta.
 ./scripts/mac/install.sh   # crea /Applications/Nexo.app y su atajo en el Escritorio
 ```
 
-Al abrirla arranca Docker, la base de datos y el servidor (puerto 3100); al cerrarla apaga lo que encendió.
+Al abrirla arranca la base de datos y el servidor (puerto 3100); al cerrarla apaga lo que encendió.
 Usa el código y el `.env` de esta carpeta: si la mueves, vuelve a instalarla. Registro: `~/Library/Logs/Nexo.log`.
+
+Por defecto usa la base de Docker. Para gastar mucha menos memoria, prepara una base nativa (copia los datos de Docker, que quedan intactos):
+
+```bash
+./scripts/mac/setup-postgres.sh   # PostgreSQL 17 con Homebrew, puerto 5433
+```
+
+Para usar `npm run dev` o las pruebas con esa base: `./scripts/mac/nexo-service.sh db-start` (y `db-stop` al terminar).
+Para volver a Docker, devuelve el puerto 5432 a las dos URL de `.env` y mueve la carpeta `~/Library/Application Support/Nexo/postgres`; los datos creados en la base nativa no pasan solos.
 
 ## Configuración
 
