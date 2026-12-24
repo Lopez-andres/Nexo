@@ -35,6 +35,8 @@ Conservar y convertir en una aplicación independiente los flujos validados del 
 - Repaso activo: existió en versiones anteriores; su recuperación queda pendiente de decisión.
 
 - Inicio de sesión con Google y prompts separados por cuenta (SPEC-AUTH-001): construido y probado con Google simulado; falta una entrada real. El modo local sigue sin cuenta y no debe exponerse públicamente.
+- Despliegue: AWS Amplify publica `main` en <https://nexo-1dbaxu.amplify.app> con cada cambio. La base de datos del backend de Amplify funciona en `preview` (SPEC-DEPLOY-001); producción sigue cerrada a todos hasta desplegarla allí y configurar las credenciales de Google. La IA publicada necesita además una API key.
+- Mejoras de calidad aplazadas: [QUALITY-001](../tasks/QUALITY-001-mejoras-pendientes.md).
 - La integración Anthropic tiene pruebas HTTP simuladas y persistencia verificada; el Claude Code local se probó con una muestra real y la API con clave todavía no. Falta la aceptación visual.
 - La mejora de prompts se aplica al texto vigente y se puede deshacer; no guarda versiones (ADR-008).
 
