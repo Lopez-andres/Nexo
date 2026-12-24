@@ -36,6 +36,15 @@ npm run dev                      # http://localhost:3000, solo desde este equipo
 Para usar la IA, define en `.env` la API key y el modelo, o `AI_PROVIDER="claude-code"`. Sin proveedor, Nexo
 funciona y explica qué falta.
 
+### Como aplicación en macOS
+
+```bash
+./scripts/mac/install.sh   # crea /Applications/Nexo.app y su atajo en el Escritorio
+```
+
+Al abrirla arranca Docker, la base de datos y el servidor (puerto 3100); al cerrarla apaga lo que encendió.
+Usa el código y el `.env` de esta carpeta: si la mueves, vuelve a instalarla. Registro: `~/Library/Logs/Nexo.log`.
+
 ## Configuración
 
 Las variables se documentan en [`.env.example`](.env.example).
