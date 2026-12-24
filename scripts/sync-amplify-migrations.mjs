@@ -1,7 +1,7 @@
 // Copia a `migrations/` (lo que aplica Amplify al desplegar) las migraciones de
 // `prisma/migrations` que falten, y añade RLS a cada tabla nueva (SPEC-DEPLOY-001).
 // No reescribe archivos: Amplify rechaza una migración aplicada que cambia.
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -27,8 +27,13 @@ export function listMigrations() {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   mkdirSync(path.join(root, "migrations"), { recursive: true });
   for (const { name, sql, target } of listMigrations()) {
-    if (existsSync(target)) continue;
-    writeFileSync(target, toAmplifyMigration(sql));
+    try {
+      // `wx` crea el archivo o falla si ya existe, sin comprobarlo aparte.
+      writeFileSync(target, toAmplifyMigration(sql), { flag: "wx" });
+    } catch (error) {
+      if (error.code === "EEXIST") continue;
+      throw error;
+    }
     console.log(`migrations/${name}.sql`);
   }
 }
