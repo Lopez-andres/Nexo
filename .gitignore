@@ -23,3 +23,7 @@ coverage/
 # Playwright
 test-results/
 playwright-report/
+/.amplify/
+
+.secrets/
+/amplify.local.json

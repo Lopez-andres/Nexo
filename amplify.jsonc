@@ -1,0 +1,23 @@
+{
+  "name": "nexo",
+  "env": {
+    "production": {},
+    "preview": {}
+  },
+  "deploy": {
+    "install": "npm ci",
+    "build": "npx @aws-amplifygen3/adapter-nextjs",
+    "output_directory": ".amplify"
+  },
+  "backend": {
+    // Nexo solo usa la base de datos. Su inicio de sesión es el de SPEC-AUTH-001,
+    // así que el que trae el backend queda sin ninguna forma de entrar.
+    "auth": {
+      "appName": "Nexo",
+      "emailAndPassword": {
+        "enabled": false,
+        "disableSignUp": true
+      }
+    }
+  }
+}

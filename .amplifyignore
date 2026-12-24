@@ -1,0 +1,3 @@
+# Fuera de la subida de `aws amplifygen3 deploy` (no están en Git ni hacen falta para compilar).
+reports/
+Icon*

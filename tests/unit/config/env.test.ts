@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   ConfigurationError,
   getDatabaseConfigurationStatus,
+  readDatabaseSource,
   requireDatabaseUrl,
 } from "@/config/env";
 
@@ -82,5 +83,27 @@ describe("Proveedor de IA (ADR-007)", () => {
     expect(requireClaudeCodeConfiguration({})).toEqual({ bin: "claude", model: null });
     expect(requireClaudeCodeConfiguration({ CLAUDE_CODE_BIN: "/x/claude", CLAUDE_CODE_MODEL: "claude-opus-5-5" })).toEqual({ bin: "/x/claude", model: "claude-opus-5-5" });
     expect(() => requireClaudeCodeConfiguration({ CLAUDE_CODE_MODEL: "a b" })).toThrow(/CLAUDE_CODE_MODEL/);
+  });
+});
+
+describe("origen de la base de datos (NEXO-DEPLOY-001 y 002)", () => {
+  const url = { DATABASE_URL: "postgresql://nexo@127.0.0.1:5432/nexo" };
+  const branch = { AMPLIFY_BACKEND_BRANCH_ARN: "arn:aws:amplifygen3:us-east-2:000000000000:app/nexo/environment/preview/branch/x" };
+
+  it("sin backend de Amplify usa DATABASE_URL", () => {
+    expect(readDatabaseSource(url)).toBe("url");
+    expect(readDatabaseSource({ ...url, AMPLIFY_BACKEND_BRANCH_ARN: " ", AMPLIFY_BACKEND_URL: "" })).toBe("url");
+    expect(getDatabaseConfigurationStatus({})).toBe("missing");
+  });
+
+  it("en un despliegue con backend usa la base de Amplify, sin DATABASE_URL", () => {
+    expect(readDatabaseSource(branch)).toBe("amplify");
+    expect(readDatabaseSource({ ...branch, ...url })).toBe("amplify");
+    expect(getDatabaseConfigurationStatus(branch)).toBe("configured");
+  });
+
+  it("la URL del backend solo cuenta si apunta a este equipo", () => {
+    expect(readDatabaseSource({ ...url, AMPLIFY_BACKEND_URL: "http://localhost:3001" })).toBe("amplify");
+    for (const value of ["https://x.backend.example.com", "no-es-una-url"]) expect(readDatabaseSource({ ...url, AMPLIFY_BACKEND_URL: value })).toBe("url");
   });
 });
