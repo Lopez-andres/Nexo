@@ -11,12 +11,11 @@ Este archivo es el índice de ADR. Las decisiones no se consolidan aquí sin sep
 - ADR-008 está aprobada: [un solo texto vigente por prompt](ADR-008-single-current-text.md), en lugar del historial de versiones.
 - ADR-006 tiene un borrador de opciones sin decisión: [conexiones de proveedor por usuario](ADR-006-provider-connections-draft.md).
 - ADR-003 está construida y pendiente de aprobación: [inicio de sesión con Google mediante Better Auth](ADR-003-google-sign-in.md).
-- No hay decisión sobre despliegue; AWS Amplify está en preparación.
+- ADR-005 está aprobada: [base de datos del backend de Amplify](ADR-005-amplify-database.md). La aplicación ya se publica con AWS Amplify.
 - La arquitectura actual del artefacto es un monolito HTML/CSS/JavaScript dependiente de Claude.
 
 ## Próximas decisiones
 
-- ADR-005: despliegue, configuración y gestión de secretos.
 - ADR-006: decidir conexiones de proveedores por usuario y almacén de secretos tras revisar el borrador.
 
 Cada ADR seguirá la plantilla de `docs/architecture/adr-template.md`.

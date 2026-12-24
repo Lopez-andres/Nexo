@@ -69,12 +69,28 @@ export function requireTestDatabaseUrl(env: Env = process.env): string {
   return requirePostgresUrl(env, "TEST_DATABASE_URL");
 }
 
+/** De dónde sale la base de datos (SPEC-DEPLOY-001). */
+export type DatabaseSource = "amplify" | "url";
+
+/**
+ * En un despliegue con backend, Amplify define la rama de la base; con
+ * `aws amplifygen3 local run`, la URL del backend apunta a este equipo.
+ * En cualquier otro caso se usa DATABASE_URL.
+ */
+export function readDatabaseSource(env: Env = process.env): DatabaseSource {
+  if (env.AMPLIFY_BACKEND_BRANCH_ARN?.trim()) return "amplify";
+  const backendUrl = env.AMPLIFY_BACKEND_URL?.trim();
+  if (!backendUrl || !URL.canParse(backendUrl)) return "url";
+  return isLoopbackHost(new URL(backendUrl).host) ? "amplify" : "url";
+}
+
 export type DatabaseConfigurationStatus = "configured" | ConfigurationIssue;
 
 /** Estado de la configuración de base de datos, sin exponer su valor. */
 export function getDatabaseConfigurationStatus(
   env: Env = process.env,
 ): DatabaseConfigurationStatus {
+  if (readDatabaseSource(env) === "amplify") return "configured";
   try {
     requireDatabaseUrl(env);
     return "configured";

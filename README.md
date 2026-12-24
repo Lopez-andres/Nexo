@@ -42,7 +42,7 @@ Las variables se documentan en [`.env.example`](.env.example).
 
 | Variable | Uso | Obligatoria |
 |---|---|---|
-| `DATABASE_URL` | Base de datos de desarrollo o producción. | Para persistencia y migraciones. La aplicación inicia sin ella. |
+| `DATABASE_URL` | Base de datos PostgreSQL. | Para persistencia y migraciones. La aplicación inicia sin ella. En Amplify no se define. |
 | `TEST_DATABASE_URL` | Base exclusiva de pruebas de integración. Su nombre debe terminar en `_test` porque las pruebas borran su contenido. | Solo para `npm run test:integration`. |
 | `ANTHROPIC_API_KEY` | Credencial de Anthropic API. Solo servidor. | Para la IA, salvo con `AI_PROVIDER=claude-code`. |
 | `ANTHROPIC_MODEL` | Identificador del modelo que usará el adaptador. Solo servidor. | Igual que la anterior. |
@@ -162,13 +162,27 @@ versionadas en [`prisma/migrations/`](prisma/migrations).
 
 | Comando | Uso |
 |---|---|
-| `npm run db:deploy` | Aplica las migraciones pendientes (desarrollo, CI y producción). |
+| `npm run db:deploy` | Aplica las migraciones pendientes (desarrollo y CI). |
+| `npm run db:amplify` | Copia las migraciones nuevas a `migrations/`, que es lo que aplica Amplify. |
 | `npm run db:status` | Muestra las migraciones aplicadas y las pendientes. |
 | `npm run db:migrate -- --name <cambio>` | **Solo desarrollo**: crea una migración nueva a partir de los cambios en `schema.prisma` y la aplica. |
 | `npm run db:generate` | Regenera el cliente Prisma en `src/generated/prisma` (no se versiona). |
 
 Para crear una migración: edita `schema.prisma`, ejecuta `npm run db:migrate -- --name <cambio>`,
-revisa el SQL generado, ejecuta `npm run test:integration` y versiona la carpeta nueva.
+revisa el SQL generado, ejecuta `npm run db:amplify` y `npm run test:integration`, y versiona los dos archivos
+nuevos. Una migración ya desplegada no se edita: Amplify la rechaza.
+
+## Despliegue
+
+AWS Amplify publica `main` en producción y las demás ramas en `preview`, cada una con su propia base de datos
+([SPEC-DEPLOY-001](specs/deployment/SPEC-DEPLOY-001.md)). La configuración está en [`amplify.jsonc`](amplify.jsonc).
+
+- Cada despliegue aplica `migrations/` antes de compilar. Un `DROP` borra los datos sin pedir confirmación.
+- La conexión usa credenciales temporales: no hay `DATABASE_URL` ni contraseña que guardar.
+- La Data API y el inicio de sesión del backend están cerrados; Nexo no los usa.
+- En el plan gratuito, tras 7 días sin uso el backend se pausa. Se reanuda con
+  `aws amplifygen3 backend resume --app nexo`.
+- Para probar contra un backend de Amplify en tu equipo: `aws amplifygen3 local run` (necesita Docker).
 
 ## Estructura
 

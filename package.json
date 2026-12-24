@@ -5,7 +5,7 @@
   "type": "module",
   "description": "Plataforma web para diseñar, refinar, organizar y reutilizar instrucciones para sistemas de IA.",
   "engines": {
-    "node": ">=20.19"
+    "node": ">=22.12"
   },
   "scripts": {
     "dev": "next dev --hostname localhost",
@@ -22,10 +22,12 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:status": "prisma migrate status",
+    "db:amplify": "node scripts/sync-amplify-migrations.mjs",
     "postinstall": "prisma generate"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.8.0",
+    "@aws-amplifygen3/db-js": "1.0.0",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "better-auth": "1.7.31",
