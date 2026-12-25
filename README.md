@@ -1,236 +1,207 @@
-# Nexo
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/portada-oscuro.png">
+  <img src="docs/images/portada-claro.png" alt="Nexo: de una idea suelta a un prompt completo o una skill lista para usar" width="100%">
+</picture>
 
 [![CI](https://github.com/Lopez-andres/Nexo/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Lopez-andres/Nexo/actions/workflows/ci.yml)
-[![Licencia](https://img.shields.io/badge/licencia-Apache--2.0-0c6647)](LICENSE)
+[![Licencia Apache 2.0](https://img.shields.io/badge/licencia-Apache--2.0-0c6647)](LICENSE)
+[![Node.js 22.12 o superior](https://img.shields.io/badge/Node.js-22.12%2B-0c6647)](https://nodejs.org/es/download)
 
-Convierte una idea en un prompt completo o en una Agent Skill lista para usar, paso a paso y con ayuda de la IA.
+**[Instalación](#instalación)** · **[Conectar la IA](#conecta-la-ia)** · **[Cómo funciona](#cómo-funciona)** · **[Documentación](#documentación)** · **[Contribuir](CONTRIBUTING.md)**
 
-![Estudio de prompts: preguntas a la izquierda y el texto del prompt a la derecha](docs/images/estudio.png)
+</div>
 
-## Qué hace
+Escribes lo que necesitas en una línea. Nexo detecta qué falta, te lo pregunta con opciones y escribe el resultado
+contigo. Es de código abierto y funciona en tu equipo, con tu propia IA.
 
-- **Prompts.** La IA analiza tu texto, pregunta solo lo que falta con opciones y escribe el prompt. Hay un solo
-  texto, que se guarda solo. Se conservan los últimos 10.
-- **Skills.** Opciones para cada parte y un `SKILL.md` con las prácticas de Claude Code, Codex, Google Antigravity
-  u otra herramienta. No se guarda: se descarga.
-- **Cuentas.** Inicio de sesión con Google; cada persona ve solo sus prompts. En tu equipo puedes usarlo sin cuenta.
-- **IA.** API de Anthropic o, solo para uso personal en tu equipo, el Claude Code que ya tengas instalado
-  ([ADR-007](docs/architecture/ADR-007-claude-code-local-provider.md)).
+<div align="center">
+  <img src="docs/images/demo.gif" alt="Recorrido: escribir la idea, responder siete pasos y obtener el prompt terminado" width="860">
+</div>
 
-Hecho con TypeScript, Next.js, PostgreSQL y Prisma ([ADR-002](docs/architecture/ADR-002-initial-stack.md)).
+## Qué puedes crear
 
-## Empezar
+<table>
+  <tr>
+    <th width="50%">Prompts</th>
+    <th width="50%">Agent Skills</th>
+  </tr>
+  <tr>
+    <td><img src="docs/images/prompt-terminado.png" alt="Prompt terminado, con rol, tarea, audiencia, contexto, tono, formato y ejemplos"></td>
+    <td><img src="docs/images/skill-terminada.png" alt="Skill terminada, con su archivo SKILL.md y las carpetas donde instalarla"></td>
+  </tr>
+  <tr>
+    <td valign="top">Siete secciones, de rol a ejemplos. Respondes u omites cada una, ajustas el texto y lo copias o lo descargas. Se guardan los últimos 10.</td>
+    <td valign="top">Un <code>SKILL.md</code> con las prácticas de Claude Code, Codex, Google Antigravity u otra herramienta. No se guarda: lo descargas al terminar.</td>
+  </tr>
+</table>
 
-Necesitas Node.js 20.19 o superior y PostgreSQL 17; lo más simple es Docker con Docker Compose.
+## Instalación
+
+### Antes de empezar
+
+| Necesitas | Para qué | Comprueba que lo tienes |
+|---|---|---|
+| [Git](https://git-scm.com/downloads) | Descargar Nexo | `git --version` |
+| [Node.js 22.12 o superior](https://nodejs.org/es/download) | Ejecutar Nexo | `node --version` |
+| [Docker Desktop](https://www.docker.com/products/docker-desktop/), abierto | La base de datos | `docker info` |
+
+Probado en macOS y, en cada cambio, en Linux. En Windows todavía no se ha probado.
+
+### 1. Descarga Nexo
 
 ```bash
 git clone https://github.com/Lopez-andres/Nexo.git nexo
 cd nexo
-npm install                      # dependencias y cliente Prisma
-cp .env.example .env             # configuración local; nunca se versiona
-docker compose up -d --wait db   # base de datos local
-npm run db:deploy                # migraciones
-npm run dev                      # http://localhost:3000, solo desde este equipo
+npm install
 ```
 
-Para usar la IA, define en `.env` la API key y el modelo, o `AI_PROVIDER="claude-code"`. Sin proveedor, Nexo
-funciona y explica qué falta.
-
-### Como aplicación en macOS
+### 2. Prepara la configuración y la base de datos
 
 ```bash
-./scripts/mac/install.sh   # crea /Applications/Nexo.app y su atajo en el Escritorio
-```
-
-Al abrirla arranca la base de datos y el servidor (puerto 3100); al cerrarla apaga lo que encendió.
-Usa el código y el `.env` de esta carpeta: si la mueves, vuelve a instalarla. Registro: `~/Library/Logs/Nexo.log`.
-
-Por defecto usa la base de Docker. Para gastar mucha menos memoria, prepara una base nativa (copia los datos de Docker, que quedan intactos):
-
-```bash
-./scripts/mac/setup-postgres.sh   # PostgreSQL 17 con Homebrew, puerto 5433
-```
-
-Para usar `npm run dev` o las pruebas con esa base: `./scripts/mac/nexo-service.sh db-start` (y `db-stop` al terminar).
-Para volver a Docker, devuelve el puerto 5432 a las dos URL de `.env` y mueve la carpeta `~/Library/Application Support/Nexo/postgres`; los datos creados en la base nativa no pasan solos.
-
-## Configuración
-
-Las variables se documentan en [`.env.example`](.env.example).
-
-| Variable | Uso | Obligatoria |
-|---|---|---|
-| `DATABASE_URL` | Base de datos PostgreSQL. | Para persistencia y migraciones. La aplicación inicia sin ella. En Amplify no se define. |
-| `TEST_DATABASE_URL` | Base exclusiva de pruebas de integración. Su nombre debe terminar en `_test` porque las pruebas borran su contenido. | Solo para `npm run test:integration`. |
-| `ANTHROPIC_API_KEY` | Credencial de Anthropic API. Solo servidor. | Para la IA, salvo con `AI_PROVIDER=claude-code`. |
-| `ANTHROPIC_MODEL` | Identificador del modelo que usará el adaptador. Solo servidor. | Igual que la anterior. |
-| `ANTHROPIC_BASE_URL` | URL opcional para un proxy o servidor de pruebas. | No. |
-| `AI_PROVIDER` | `claude-code` usa el Claude Code instalado en tu equipo, con tu propia cuenta y sin API key. Solo uso personal. | No. |
-| `CLAUDE_CODE_BIN`, `CLAUDE_CODE_MODEL` | Ruta del ejecutable y modelo de Claude Code. | No. |
-
-Reglas:
-
-- Si falta una variable, la operación que la necesita falla con un mensaje que indica qué
-  variable definir. El mensaje nunca incluye el valor.
-- No hay valores por defecto que simulen credenciales. El repositorio no contiene claves de
-  proveedores de IA.
-- La API key se lee únicamente en el servidor y nunca se envía al navegador.
-- Una cuenta de Claude Pro o Max no es una API key. Solo sirve con `AI_PROVIDER=claude-code`, en tu
-  equipo y para ti: para atender a otras personas hace falta una API key ([ADR-007](docs/architecture/ADR-007-claude-code-local-provider.md)).
-| `AUTH_MODE` | `local`: sin cuenta y solo desde este equipo. `google`: inicio de sesión. Sin valor, nadie entra. | Sí |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Credenciales OAuth de Google Cloud Console. Solo servidor. | Con `AUTH_MODE=google`. |
-| `BETTER_AUTH_SECRET` | Firma las sesiones. Genérala con `openssl rand -base64 32`. | Con `AUTH_MODE=google`. |
-| `BETTER_AUTH_URL` | Dirección de la aplicación, sin ruta: `http://localhost:3000`. | Con `AUTH_MODE=google`. |
-| `AUTH_ALLOWED_EMAILS` | Correos que pueden entrar, separados por comas. `*` admite cualquier cuenta de Google. | Con `AUTH_MODE=google`. |
-
-### Base de datos local con Docker
-
-```bash
+cp .env.example .env
 docker compose up -d --wait db
+npm run db:deploy
 ```
 
-Levanta PostgreSQL 17 en `127.0.0.1:5432` con dos bases: `nexo` (desarrollo) y `nexo_test`
-(pruebas). Solo escucha en localhost y usa autenticación `trust` para no versionar
-contraseñas. **Esta configuración es solo para desarrollo local.**
-
-Si usas otro PostgreSQL, crea dos bases y ajusta las URL de `.env`.
-
-## Inicio de sesión con Google
-
-Con `AUTH_MODE="local"` no hace falta nada: Nexo solo responde en este equipo. Para pedir cuenta:
-
-1. En [Google Cloud Console](https://console.cloud.google.com/auth/clients), crea un cliente OAuth de tipo
-   «Aplicación web».
-2. En «URI de redireccionamiento autorizados» escribe `http://localhost:3000/api/auth/callback/google` y, al
-   desplegar, la misma ruta con tu dominio.
-3. Escribe en `.env` las cinco variables de la tabla anterior y `AUTH_MODE="google"`.
-4. Ejecuta `npm run db:deploy` y reinicia.
-
-Los prompts creados en modo local no pasan a la cuenta de Google. Detalles en
-[SPEC-AUTH-001](specs/auth/SPEC-AUTH-001.md) y [ADR-003](docs/architecture/ADR-003-google-sign-in.md).
-
-## Rutas
-
-| Ruta | Qué hace |
-|---|---|
-| `/login` | Entrada con Google. En modo local lleva a `/prompts`. |
-| `/prompts` | Prompt base e historial por fecha. `/` lleva aquí. |
-| `/prompts/<id>` | Estudio: preguntas y texto del prompt. |
-| `/skills` | Creador de skills. |
-
-### Comprobación de salud
+### 3. Ábrelo
 
 ```bash
-curl http://localhost:3000/api/health
+npm run dev
 ```
 
-```json
-{"status":"ok","service":"nexo","timestamp":"…","checks":{"database":"up"}}
+Entra en **<http://localhost:3000>**. Verás el creador de prompts; solo responde en tu equipo y no pide cuenta.
+
+### Conecta la IA
+
+Sin IA, Nexo abre pero no puede analizar. Elige una opción, edita `.env` y reinicia `npm run dev`.
+
+<table>
+  <tr>
+    <th width="50%">API de Anthropic</th>
+    <th width="50%">Claude Code en tu equipo</th>
+  </tr>
+  <tr>
+    <td valign="top">
+
+Pagas por uso, con una clave de la [consola de Claude](https://platform.claude.com/).
+
+```ini
+ANTHROPIC_API_KEY="tu-clave"
+ANTHROPIC_MODEL="claude-sonnet-5-6"
 ```
 
-- Responde `200` mientras la aplicación esté en marcha.
-- `status` es `ok` si todas las dependencias responden, o `degraded` si alguna falla.
-- `checks.database` puede valer `up`, `down`, `not_configured` o `misconfigured`.
-- Nunca incluye URLs, valores de configuración ni mensajes internos de error.
+</td>
+    <td valign="top">
 
-## Pruebas
+Gasta el cupo de tu plan de Claude. Necesitas [Claude Code](https://code.claude.com/docs/en/quickstart) con la sesión iniciada.
 
-| Comando | Qué verifica | Necesita base de datos |
-|---|---|---|
-| `npm run typecheck` | Comprobación estática de TypeScript. | No |
-| `npm test` | Pruebas unitarias: dominio, casos de uso, sesiones de prompts y skills, acciones del servidor, contrato del repositorio en memoria, configuración, salud y separación de capas. | No |
-| `npm run test:integration` | Repositorio PostgreSQL (mismo contrato), límite de 10 prompts, muchas peticiones a la vez, migraciones y salud con base real. | Sí (`TEST_DATABASE_URL`) |
-| `npm run test:all` | Las dos suites anteriores. | Sí |
-| `npm run test:e2e` | Recorridos en Chrome contra la versión compilada, con un proveedor de IA simulado. Incluye unas semillas Monkey. | Sí |
-| `npm run test:monkey` | Uso al azar más largo: `MONKEY_SEED=42 MONKEY_ACTIONS=1000 npm run test:monkey`. | Sí |
-| `npm run build` | Compilación de producción de Next.js. | No |
+```ini
+AI_PROVIDER="claude-code"
+CLAUDE_CODE_MODEL="sonnet"
+```
 
-### Análisis con IA
+</td>
+  </tr>
+</table>
 
-Prompts y Skills usan el proveedor configurado mediante un adaptador interno y piden una salida
-estructurada. Sin proveedor, la aplicación sigue funcionando y muestra un error que explica qué falta,
-sin perder lo escrito.
+> [!NOTE]
+> Usa Claude Code solo para ti y en tu equipo. Las [condiciones de Anthropic](https://code.claude.com/docs/en/legal-and-compliance)
+> piden API key a las aplicaciones de terceros y no aclaran este caso; si tienes dudas, usa la API
+> ([ADR-007](docs/architecture/ADR-007-claude-code-local-provider.md)).
 
-Para probarlo localmente, define en `.env` la API key y el modelo, o `AI_PROVIDER="claude-code"`, y
-reinicia `npm run dev`. Las pruebas usan siempre un proveedor simulado.
+### ¿Usas Mac? Ábrelo con un clic
 
-Antes de cada ejecución, `npm run test:integration` **borra el esquema de la base de pruebas
-y aplica todas las migraciones desde cero**. Así se comprueba que las migraciones son
-reproducibles y que el esquema resultante coincide con `prisma/schema.prisma`. Por seguridad,
-se niega a ejecutarse si el nombre de la base no termina en `_test`.
+```bash
+./scripts/mac/install.sh
+```
 
-## Calidad en cada cambio
+Crea **Nexo.app** en Aplicaciones y un atajo en el Escritorio: abre Nexo en su ventana y lo apaga todo al cerrarla.
+Mira los requisitos y cómo gastar menos memoria en la [guía de macOS](docs/guia/macos.md).
 
-GitHub Actions revisa cada pull request ([`ci.yml`](.github/workflows/ci.yml)). No usa secretos: la IA y Google
-están simulados.
+### Si algo falla
 
-| Trabajo | Qué bloquea |
+<details>
+<summary><b>No conecta con Docker</b></summary>
+
+Abre Docker Desktop, espera a que termine de arrancar y repite `docker compose up -d --wait db`.
+</details>
+
+<details>
+<summary><b>El puerto 5432 está ocupado</b></summary>
+
+Ya tienes otro PostgreSQL en marcha. Ciérralo, o crea en él las bases `nexo` y `nexo_test` y ajusta las dos URL de `.env`
+([configuración](docs/guia/configuracion.md#base-de-datos-local-con-docker)).
+</details>
+
+<details>
+<summary><b>El análisis no está configurado</b></summary>
+
+Falta [conectar la IA](#conecta-la-ia). Si ya editaste `.env`, reinicia `npm run dev`. Con Claude Code, ejecuta `claude` en una
+terminal y comprueba que tienes la sesión iniciada.
+</details>
+
+<details>
+<summary><b>No sé si la base de datos responde</b></summary>
+
+Abre <http://localhost:3000/api/health>. Debe decir `"database":"up"`. Si no, repite el paso 2.
+</details>
+
+<details>
+<summary><b>Quiero actualizar Nexo</b></summary>
+
+```bash
+git pull
+npm install
+npm run db:deploy
+```
+</details>
+
+¿Sigue sin funcionar? [Abre un issue](https://github.com/Lopez-andres/Nexo/issues/new/choose).
+
+## Cómo funciona
+
+```mermaid
+flowchart LR
+    idea["Tu idea<br/>en una línea"] --> analisis["La IA detecta<br/>qué falta"]
+    analisis --> pasos["Eliges opciones<br/>u omites"]
+    pasos --> texto["La IA escribe<br/>el texto"]
+    texto --> ajuste["Ajustas<br/>o deshaces"]
+    ajuste --> fin["Copias<br/>o descargas"]
+```
+
+Por dentro es una sola aplicación web por capas. La IA y la base de datos se conectan por contratos internos, así que
+cambiar de proveedor no toca la lógica.
+
+```mermaid
+flowchart LR
+    ui["Pantallas<br/>Next.js y React"] --> casos["Casos de uso"]
+    casos --> dominio["Reglas y contratos"]
+    datos["Prisma y PostgreSQL"] -. cumple .-> dominio
+    api["API de Anthropic"] -. cumple .-> dominio
+    cli["Claude Code local"] -. cumple .-> dominio
+```
+
+**Tus datos.** Los prompts se guardan en tu base de datos. Al analizar o escribir, tu texto se envía al proveedor de IA que
+configuraste. Los registros de la IA guardan el tipo de error, nunca tu texto.
+
+## Documentación
+
+| Quiero… | Documento |
 |---|---|
-| Tipos y pruebas | Errores de TypeScript, pruebas unitarias y de integración con PostgreSQL, y cobertura bajo el mínimo. |
-| Compilación y navegador | Que no compile o que falle un recorrido, el contraste, un tamaño de pantalla o el inicio de sesión. |
-| Dependencias | Avisos críticos en las dependencias de producción. |
-| Análisis de seguridad | CodeQL, en cada cambio y cada semana. |
+| Cambiar variables, base de datos o pedir cuenta de Google | [Configuración](docs/guia/configuracion.md) |
+| Usarlo como aplicación de Mac | [macOS](docs/guia/macos.md) |
+| Entender el código, las pruebas y las migraciones | [Desarrollo](docs/guia/desarrollo.md) |
+| Publicarlo en AWS Amplify | [Despliegue](docs/guia/despliegue.md) |
+| Saber qué hace cada módulo y por qué | [Especificaciones](specs/README.md) y [decisiones](docs/architecture/decisions.md) |
+| Conocer el estado del producto | [Contexto](docs/product/context.md) |
 
-Dependabot propone las actualizaciones cada semana.
+## Contribuir
 
-## Migraciones
-
-El esquema vive en [`prisma/schema.prisma`](prisma/schema.prisma) y las migraciones
-versionadas en [`prisma/migrations/`](prisma/migrations).
-
-| Comando | Uso |
-|---|---|
-| `npm run db:deploy` | Aplica las migraciones pendientes (desarrollo y CI). |
-| `npm run db:amplify` | Copia las migraciones nuevas a `migrations/`, que es lo que aplica Amplify. |
-| `npm run db:status` | Muestra las migraciones aplicadas y las pendientes. |
-| `npm run db:migrate -- --name <cambio>` | **Solo desarrollo**: crea una migración nueva a partir de los cambios en `schema.prisma` y la aplica. |
-| `npm run db:generate` | Regenera el cliente Prisma en `src/generated/prisma` (no se versiona). |
-
-Para crear una migración: edita `schema.prisma`, ejecuta `npm run db:migrate -- --name <cambio>`,
-revisa el SQL generado, ejecuta `npm run db:amplify` y `npm run test:integration`, y versiona los dos archivos
-nuevos. Una migración ya desplegada no se edita: Amplify la rechaza.
-
-## Despliegue
-
-AWS Amplify publica `main` en producción y las demás ramas en `preview`, cada una con su propia base de datos
-([SPEC-DEPLOY-001](specs/deployment/SPEC-DEPLOY-001.md)). La configuración está en [`amplify.jsonc`](amplify.jsonc).
-
-- Cada despliegue aplica `migrations/` antes de compilar. Un `DROP` borra los datos sin pedir confirmación.
-- La conexión usa credenciales temporales: no hay `DATABASE_URL` ni contraseña que guardar.
-- La Data API y el inicio de sesión del backend están cerrados; Nexo no los usa.
-- En el plan gratuito, tras 7 días sin uso el backend se pausa. Se reanuda con
-  `aws amplifygen3 backend resume --app nexo`.
-- Para probar contra un backend de Amplify en tu equipo: `aws amplifygen3 local run` (necesita Docker).
-
-## Estructura
-
-```text
-src/
-  domain/            Entidades, reglas y puertos. Sin dependencias externas.
-  application/       Casos de uso de prompts y skills.
-  infrastructure/    Adaptadores: Prisma, IA y autenticación.
-    composition.ts   Único punto donde la aplicación conecta casos de uso con Prisma.
-  config/            Lectura y validación de variables de entorno.
-  health/            Comprobación de salud.
-  app/               Next.js: login, prompts, skills, /api/ai, /api/auth y /api/health.
-prisma/              Esquema y migraciones.
-tests/               Unitarias, integración, navegador y contratos compartidos.
-specs/               Contrato funcional de cada módulo.
-docs/                Decisiones, contexto, auditorías y método.
-```
-
-## Cómo se trabaja
-
-Nexo sigue SDD: especificación aprobada, plan técnico, tareas, implementación y evidencia. Empieza por:
-
-- [Contexto del producto](docs/product/context.md)
-- [Especificaciones](specs/README.md)
-- [Decisiones de arquitectura](docs/architecture/decisions.md)
-- [Estrategia de pruebas](docs/testing/estrategia-de-pruebas.md)
-- [Flujo SDD](docs/workflow/sdd.md)
-
-Andrés decide producto y alcance; las reglas para agentes de IA están en [AGENTS.md](AGENTS.md).
+Los errores, ideas y cambios son bienvenidos. Empieza por la [guía para contribuir](CONTRIBUTING.md). Para avisar de una
+vulnerabilidad, sigue la [política de seguridad](SECURITY.md) y no abras un issue público.
 
 ## Licencia
 
-[Apache-2.0](LICENSE)
+[Apache 2.0](LICENSE)
