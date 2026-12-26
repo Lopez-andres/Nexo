@@ -1,0 +1,45 @@
+name: Algo no funciona
+description: Un error al instalar o usar Nexo
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Antes de enviarlo, mira «Si algo falla» en el README. No pegues claves ni datos personales.
+  - type: textarea
+    id: ocurrido
+    attributes:
+      label: Qué pasó
+      description: Qué esperabas y qué ocurrió. Copia el mensaje de error si lo hay.
+    validations:
+      required: true
+  - type: textarea
+    id: pasos
+    attributes:
+      label: Pasos para repetirlo
+      placeholder: |
+        1. Abro…
+        2. Pulso…
+    validations:
+      required: true
+  - type: dropdown
+    id: ia
+    attributes:
+      label: IA que usas
+      options:
+        - API de Anthropic
+        - Claude Code en mi equipo
+        - Ninguna todavía
+    validations:
+      required: true
+  - type: input
+    id: entorno
+    attributes:
+      label: Sistema y versiones
+      placeholder: macOS 15, Node 24.1, Chrome
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Capturas o registros
+      description: Opcional.
