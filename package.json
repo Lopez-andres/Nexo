@@ -26,11 +26,11 @@
     "postinstall": "prisma generate"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "1.23.0",
+    "@anthropic-ai/sdk": "1.25.0",
     "@aws-amplifygen3/db-js": "1.0.0",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
-    "better-auth": "1.7.31",
+    "better-auth": "1.7.32",
     "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1"
